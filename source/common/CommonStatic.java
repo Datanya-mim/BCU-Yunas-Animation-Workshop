@@ -466,6 +466,8 @@ public class CommonStatic {
         public boolean onionKeyframes = false;
         public boolean onionRefMark = true;
         public int animPlaySpeed = 2;
+
+    public int animIconBgColor = 0xFFFFFF;
         public boolean animDragWrap = false;
         public boolean animBackspaceDeleteRow = false;
         public boolean vanillaAnimSystem = false;

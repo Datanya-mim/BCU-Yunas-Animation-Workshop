@@ -8,6 +8,8 @@ public final class AnimViewerBg {
     private static int fileColor = Integer.MIN_VALUE;
     private static long fileStamp = -1L;
 
+    private static boolean iconMode = false;
+
     private AnimViewerBg() {
     }
 
@@ -15,7 +17,53 @@ public final class AnimViewerBg {
         override = rgb;
     }
 
+    public static void setIconMode(boolean on) {
+        iconMode = on;
+    }
+
+    public static boolean isIconMode() {
+        return iconMode;
+    }
+
+    public static int iconBg() {
+        try {
+            int c = CommonStatic.getConfig().animIconBgColor;
+            if (c >= 0 && c <= 0xFFFFFF)
+                return c;
+        } catch (Throwable th) {
+        }
+        return 0xFFFFFF;
+    }
+
+    public static void setIconBg(int rgb) {
+        try {
+            CommonStatic.getConfig().animIconBgColor = rgb & 0xFFFFFF;
+        } catch (Throwable th) {
+        }
+        saveConfigQuietly();
+    }
+
+    private static void saveConfigQuietly() {
+        try {
+            Class<?> c = Class.forName("page.ForkSettingsBackup");
+            java.lang.reflect.Method m = c.getMethod("flushConfigNow");
+            Object r = m.invoke(null);
+            if (Boolean.TRUE.equals(r))
+                return;
+        } catch (Throwable th) {
+        }
+        try {
+            Class<?> c = Class.forName("io.BCUWriter");
+            java.lang.reflect.Method m = c.getDeclaredMethod("writeOptions");
+            m.setAccessible(true);
+            m.invoke(null);
+        } catch (Throwable th) {
+        }
+    }
+
     public static int get() {
+        if (iconMode)
+            return iconBg();
         if (override != UNSET)
             return override;
         try {

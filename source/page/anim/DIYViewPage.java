@@ -52,6 +52,7 @@ implements AbEditPage {
     private final EditHead aep;
     private final AnimGroupTree agt;
     private final JTG ics = new JTG(0, "icon");
+    private final JBTN bgColor = new JBTN(0, "animiconbg");
     private final JBTN icc = new JBTN(0, "confirm");
     private final JComboBox<String> jcb = new JComboBox<String>(icos);
     private final JLabel uni = new OutlineText.Label("");
@@ -182,6 +183,7 @@ implements AbEditPage {
             DIYViewPage.set(this.jcb, x, y, 750, 700, 200, 50);
             DIYViewPage.set(this.jspu, x, y, 50, 100, 300, 1050);
             DIYViewPage.set(this.ics, x, y, 1000, 1050, 200, 50);
+            DIYViewPage.set(this.bgColor, x, y, 800, 1050, 200, 50);
             DIYViewPage.set(this.icc, x, y, 1000, 1150, 200, 50);
             DIYViewPage.set(this.rangel, x, y, 1460, 50, 110, 50);
             DIYViewPage.set(this.jrange, x, y, 1575, 50, 200, 50);
@@ -191,6 +193,7 @@ implements AbEditPage {
             DIYViewPage.set(this.uni, x, y, 150, 650, 200, 200);
             DIYViewPage.set(this.jcb, x, y, 150, 850, 200, 50);
             DIYViewPage.set(this.ics, x, y, 150, 900, 200, 50);
+            DIYViewPage.set(this.bgColor, x, y, 350, 900, 200, 50);
             DIYViewPage.set(this.icc, x, y, 150, 950, 200, 50);
             DIYViewPage.set(this.rangel, x, y, 970, 50, 110, 50);
             DIYViewPage.set(this.jrange, x, y, 1085, 50, 200, 50);
@@ -298,9 +301,14 @@ implements AbEditPage {
             }
         });
         this.ics.addActionListener(arg0 -> {
-            this.enabler(!this.ics.isSelected());
-            this.ib.setBlank(this.ics.isSelected());
+            boolean on = this.ics.isSelected();
+            this.enabler(!on);
+            this.ib.setBlank(on);
+            page.anim.AnimViewerBg.setIconMode(on);
+            this.syncViewerBackground();
+            this.vb.paint();
         });
+        this.bgColor.setLnr(x -> this.pickIconBackground());
         this.jcb.addActionListener(arg0 -> {
             int t = this.jcb.getSelectedIndex();
             int mode = t / 6;
@@ -337,6 +345,25 @@ implements AbEditPage {
         });
     }
 
+    private void pickIconBackground() {
+        java.awt.Color cur = new java.awt.Color(page.anim.AnimViewerBg.iconBg());
+        java.awt.Color chosen = javax.swing.JColorChooser.showDialog(this,
+                DIYViewPage.get(0, "animiconbg"), cur);
+        if (chosen == null)
+            return;
+        page.anim.AnimViewerBg.setIconBg(chosen.getRGB() & 0xFFFFFF);
+        if (this.ics.isSelected()) {
+            this.syncViewerBackground();
+            this.vb.paint();
+        }
+    }
+
+    @Override
+    public void removeNotify() {
+        page.anim.AnimViewerBg.setIconMode(false);
+        super.removeNotify();
+    }
+
     private void ini() {
         this.add(this.rangel);
         this.add(this.jrange);
@@ -346,6 +373,8 @@ implements AbEditPage {
         this.add(this.aep);
         this.add(this.jspu);
         this.add(this.ics);
+        this.add(this.bgColor);
+        this.bgColor.setToolTipText(DIYViewPage.get(0, "tip_animiconbg"));
         this.add(this.icc);
         this.add(this.jcb);
         this.add(this.uni);

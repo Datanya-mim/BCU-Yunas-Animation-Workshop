@@ -465,7 +465,7 @@ extends Page {
         super.removeNotify();
     }
 
-    private void syncViewerBackground() {
+    protected void syncViewerBackground() {
         try {
             int c = page.anim.AnimViewerBg.get();
 
