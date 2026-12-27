@@ -4,22 +4,28 @@
 
 ## English
 
-Yuna's Animation Workshop is a BCU 0-5-8-11 build made for working with animations. The tools here are what's new.
+Yuna's Animation Workshop is a BCU 0-5-8-11 build made for working with animations. The main difference is in the animation tools.
 
-- **Animation Lab**: browse, search and play unit, enemy and workspace animations. It has frame stepping, speed and zoom controls, onion skin, bounds/axes, lint, compatibility checks and a simple profiler, plus PNG/GIF export.
+Why the name? I don't really know either. It was originally going to be Yuria's Animation Workshop, but after thinking it over I went with Yuna's Animation Workshop.
+For the record, no one on the dev team is named Yuna.
+This was made to make animation work easier for everyone—and to save you some hassle.
+
+Here's a quick rundown:
+
+- **Animation Lab (currently, relatively speaking, maybe not much use)**: browse, search and play unit, enemy and workspace animations. It has frame stepping, speed and zoom controls, onion skin, bounds/axes, lint, compatibility checks and a simple profiler, plus PNG/GIF export.
 - **Editors**: the Cut, Model, Animation and Advanced editors get a multi-track timeline, easing curves with live preview, keyframe copy/paste and nudging, drag-wrap, duplicate cleanup, undo/redo, playback speed and batch tools. There are also settings for switching back to the vanilla animation tools, onion skin and drag-wrap.
-- **Repair and checks**: fixes old `maanim_attack1..9` names, checks animation compatibility and runs lint, data-pack health checks and cache diagnostics.
-- **Export**: PNG/GIF output (one cycle or a custom range, with canvas size and auto-fit options); effect animations export too.
+- **Repair and checks**: fixes Black Sun's multi-hit animation names (like `maanim_attack1..9`), checks animation compatibility, and does lint and a data-pack health check.
+- **Way better export**: PNG/GIF output (one cycle or a custom range, with canvas size and auto-fit options); effect animations export too.
 
 Animation files stay in the original text format. There are also a few old bugs fixed: part names are kept on export, model settings are written back in six columns, undo history no longer grows without limit, and the editor layout, tooltips and translations have been cleaned up.
 
 ### Install
 
+Okay, this really isn't much different from the original—after all, I only changed the animation side.
 Back up your pack first (especially `user/` and your old JAR). Drop the JAR into the pack root, next to `BCU_lib/` and `assets/`, and start it. Existing saves and workspace animations work as they are. Java 8 or newer is required.
 
 - JAR: `BCU 0-5-8-11 Yuna's Animation Workshop.jar`
 - Version: `1.0.0.0`
-- Size: `5,715,466` bytes
 - SHA-256: `BF057721EBB0D1C3F95BE0B44A4196BE41B9BB7A50653F2BF51DAF760D30BC93`
 
 ## 繁體中文
