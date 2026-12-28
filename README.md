@@ -22,11 +22,11 @@ Animation files stay in the original text format. There are also a few old bugs 
 ### Install
 
 Okay, this really isn't much different from the original—after all, I only changed the animation side.
-Back up your pack first (especially `user/` and your old JAR). Drop the JAR into the pack root, next to `BCU_lib/` and `assets/`, and start it. Existing saves and workspace animations work as they are. Java 8 or newer is required.
+Back up your pack first (especially `user/` and your old JAR). Drop the JAR into the pack root, next to `BCU_lib/` and `assets/`, and start it. Existing saves and workspace animations work as they are. If the pack is shared with the main BCU University fork, Yuna keeps the main fork's extra settings when it saves `user/config.json`. Java 8 or newer is required.
 
 - JAR: `BCU 0-5-8-13 Yuna's Animation Workshop.jar`
 - Version: `1.0.0.0`
-- SHA-256: `E5841E077AA9187631B685F183B8042840FC2B81709E6BDF85E6F64BE223DE00`
+- SHA-256: `69F378C8C06EA40F9008C249B1905EBFBDF614107808C8CE648A43762FA3B040`
 
 ## 繁體中文
 
@@ -46,8 +46,8 @@ Yuna's Animation Workshop 是以 BCU 0-5-8-13 為底做的動畫工具版。差�
 ### 安裝
 
 好吧和原版其實沒啥差別畢竟我也只改了動畫
-先備份整合包（尤其是 `user/` 和舊 JAR）。把 JAR 放到整合包根目錄、`BCU_lib/` 和 `assets/` 旁邊，直接啟動即可；原本的存檔和 workspace 動畫都能繼續用。需要 Java 8 以上。
+先備份整合包（尤其是 `user/` 和舊 JAR）。把 JAR 放到整合包根目錄、`BCU_lib/` 和 `assets/` 旁邊，直接啟動即可；原本的存檔和 workspace 動畫都能繼續用。若與主 BCU University fork 共用整合包，Yuna 儲存 `user/config.json` 時會保留主 fork 的額外設定。需要 Java 8 以上。
 
 - JAR：`BCU 0-5-8-13 Yuna's Animation Workshop.jar`
 - 版本：`1.0.0.0`
-- SHA-256：`E5841E077AA9187631B685F183B8042840FC2B81709E6BDF85E6F64BE223DE00`
+- SHA-256：`69F378C8C06EA40F9008C249B1905EBFBDF614107808C8CE648A43762FA3B040`

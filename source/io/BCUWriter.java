@@ -1,0 +1,387 @@
+/*
+ * Decompiled with CFR 0.152.
+ * 
+ * Could not load the following classes:
+ *  com.google.gson.JsonElement
+ *  com.google.gson.JsonObject
+ */
+package io;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import common.CommonStatic;
+import common.battle.BasisSet;
+import common.io.Backup;
+import common.io.DataIO;
+import common.io.OutStream;
+import common.io.json.JsonEncoder;
+import common.pack.Context;
+import common.pack.Source;
+import common.util.AnimGroup;
+import common.util.Data;
+import io.BCMusic;
+import io.WriteStream;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.awt.image.RenderedImage;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.OpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Date;
+import javax.imageio.ImageIO;
+import main.MainBCU;
+import main.Opts;
+import main.Printer;
+import page.KeyBinds;
+import page.MainFrame;
+import page.MainLocale;
+import page.battle.BattleInfoPage;
+import page.support.Exporter;
+import page.support.Importer;
+import page.view.ViewBox;
+import res.AnimatedGifEncoder;
+
+public class BCUWriter
+extends DataIO {
+    private static File log;
+    private static File ph;
+    private static WriteStream ps;
+
+    public static void logClose(boolean save) {
+        BCUWriter.writeOptions();
+        if (save && MainBCU.loaded && MainBCU.trueRun) {
+            BCUWriter.writeData();
+        }
+        if (BCUWriter.ps.writed) {
+            ps.println("version: " + Data.revVer(50813));
+        }
+        ps.flush();
+        ps.close();
+        ph.deleteOnExit();
+        if (log.length() == 0L) {
+            log.deleteOnExit();
+        }
+    }
+
+    public static void logPrepare() {
+        boolean res;
+        String str = new SimpleDateFormat("yyyyMMddHHmmss").format(new Date());
+        log = new File(CommonStatic.ctx.getBCUFolder(), "./logs/" + str + ".log");
+        ph = new File(CommonStatic.ctx.getBCUFolder(), "./logs/placeholder");
+        if (!log.getParentFile().exists() && !(res = log.getParentFile().mkdirs())) {
+            System.out.println("Can't create folder " + log.getParentFile().getAbsolutePath());
+            return;
+        }
+        try {
+            if (!log.exists() && !(res = log.createNewFile())) {
+                System.out.println("Can't create file " + log.getParentFile().getAbsolutePath());
+                return;
+            }
+            ps = new WriteStream(log);
+        }
+        catch (IOException e) {
+            e.printStackTrace();
+            Opts.pop(1002, new String[0]);
+            System.exit(0);
+        }
+        try {
+            if (ph.exists() && MainBCU.WRITE) {
+                if (!Opts.conf("<html>Another BCU is running in this folder or last BCU doesn't close properly. <br> Are you sure to run? It might damage your save.</html>")) {
+                    System.exit(0);
+                }
+            } else if (!ph.exists() && !(res = ph.createNewFile())) {
+                Opts.ioErr("Can't create file " + ph.getAbsolutePath());
+            }
+        }
+        catch (IOException iOException) {}
+    }
+
+    public static void logSetup() {
+        if (MainBCU.WRITE) {
+            System.setErr(ps);
+            System.setOut(ps);
+        }
+    }
+
+    public static PrintStream newFile(String str) {
+        File f = new File(str);
+        PrintStream out = null;
+        try {
+            Context.check(f);
+            out = new PrintStream(f, "UTF-8");
+        }
+        catch (Exception e) {
+            e.printStackTrace();
+        }
+        return out;
+    }
+
+    public static boolean writeBytes(byte[] bs, String path) {
+        File f = new File(path);
+        FileOutputStream fos = null;
+        try {
+            Context.check(f);
+            fos = new FileOutputStream(f);
+            fos.write(bs);
+            fos.flush();
+            fos.close();
+            return true;
+        }
+        catch (IOException e) {
+            Printer.w(130, "IOE!!!");
+            if (fos != null) {
+                try {
+                    fos.flush();
+                    fos.close();
+                }
+                catch (IOException e1) {
+                    Printer.w(131, "cannot close fos");
+                    e1.printStackTrace();
+                }
+            }
+            e.printStackTrace();
+        }
+        finally {
+            if (fos != null) {
+                try {
+                    fos.flush();
+                    fos.close();
+                }
+                catch (IOException e1) {
+                    Printer.w(139, "finally cannot close fos neither!");
+                    e1.printStackTrace();
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean writeBytes(OutStream os, String path) {
+        os.terminate();
+        byte[] md5 = os.MD5();
+        File f = new File(path);
+        boolean suc = BCUWriter.writeFile(os, f, md5);
+        if (!suc) {
+            ps.println("failed to write file: " + f.getPath());
+            if (Opts.writeErr0(f.getPath()) && !(suc = BCUWriter.writeFile(os, f, md5)) && Opts.writeErr1(f.getPath())) {
+                new Exporter(os, 3);
+            }
+        }
+        return suc;
+    }
+
+    public static void writeData() {
+        BasisSet.write();
+        Source.Workspace.saveLocalAnimations();
+        Source.Workspace.saveWorkspace();
+        AnimGroup.writeAnimGroup();
+        BCUWriter.writeOptions();
+        if (CommonStatic.getConfig().maxBackup != -1) {
+            Backup.createBackup(null, new ArrayList<File>(Arrays.asList(CommonStatic.ctx.getWorkspaceFile(""), CommonStatic.ctx.getUserFile(""), CommonStatic.ctx.getAuxFile("./packs"))));
+        }
+    }
+
+    public static void writeGIF(AnimatedGifEncoder age, String path) {
+        boolean res;
+        File f;
+        if (path == null) {
+            path = new SimpleDateFormat("yyyyMMddHHmmss").format(new Date());
+        }
+        if (!(f = new File(CommonStatic.ctx.getBCUFolder(), "./img/" + path + ".gif")).getParentFile().exists() && !(res = f.getParentFile().mkdirs())) {
+            Opts.ioErr("Can't create folder " + f.getParentFile().getAbsolutePath());
+            return;
+        }
+        File destination = new File(CommonStatic.ctx.getBCUFolder(), "./img/" + path + ".gif");
+        age.start(destination.getAbsolutePath());
+    }
+
+    public static boolean writeImage(BufferedImage bimg, File f) {
+        if (bimg == null) {
+            return false;
+        }
+        boolean suc = Data.err(() -> Context.check(f));
+        if (suc) {
+            try {
+                suc = ImageIO.write((RenderedImage)bimg, "PNG", f);
+            }
+            catch (IOException e) {
+                e.printStackTrace();
+                suc = false;
+            }
+        }
+        if (!suc) {
+            ps.println("failed to write image: " + f.getPath());
+            if (Opts.writeErr1(f.getPath())) {
+                new Exporter(bimg, 3);
+            }
+        }
+        return suc;
+    }
+
+    private static boolean writeFile(OutStream os, File f, byte[] md5) {
+        boolean suc;
+        block19: {
+            suc = Data.err(() -> Context.check(f));
+            FileOutputStream fos = null;
+            try {
+                try {
+                    fos = new FileOutputStream(f);
+                    os.flush(fos);
+                    fos.flush();
+                    fos.close();
+                }
+                catch (IOException e) {
+                    suc = false;
+                    e.printStackTrace();
+                    Printer.w(130, "IOE!!!");
+                    Opts.ioErr("failed to write file " + f);
+                    if (fos != null) {
+                        try {
+                            fos.flush();
+                            fos.close();
+                        }
+                        catch (IOException e1) {
+                            e1.printStackTrace();
+                        }
+                    }
+                    e.printStackTrace();
+                    if (fos != null) {
+                        try {
+                            fos.flush();
+                            fos.close();
+                        }
+                        catch (IOException e1) {
+                            e1.printStackTrace();
+                        }
+                    }
+                    break block19;
+                }
+            }
+            catch (Throwable throwable) {
+                if (fos != null) {
+                    try {
+                        fos.flush();
+                        fos.close();
+                    }
+                    catch (IOException e1) {
+                        e1.printStackTrace();
+                    }
+                }
+                throw throwable;
+            }
+            if (fos != null) {
+                try {
+                    fos.flush();
+                    fos.close();
+                }
+                catch (IOException e1) {
+                    e1.printStackTrace();
+                }
+            }
+        }
+        try {
+            byte[] cont = Files.readAllBytes(f.toPath());
+            byte[] nmd = MessageDigest.getInstance("MD5").digest(cont);
+            suc &= Arrays.equals(md5, nmd);
+        }
+        catch (IOException | NoSuchAlgorithmException e) {
+            e.printStackTrace();
+        }
+        return suc;
+    }
+
+    private static void writeOptions() {
+        File f = new File(CommonStatic.ctx.getBCUFolder(), "./user/config.json");
+        Data.err(() -> Context.check(f));
+        JsonObject jo = JsonEncoder.encode(CommonStatic.getConfig()).getAsJsonObject();
+        Rectangle r = MainFrame.crect;
+        jo.add("crect", JsonEncoder.encode(new int[]{r.x, r.y, r.width, r.height}));
+        jo.addProperty("preload", Boolean.valueOf(MainBCU.preload));
+        jo.addProperty("transparent", Boolean.valueOf(ViewBox.Conf.white));
+        jo.addProperty("JOGL", Boolean.valueOf(MainBCU.USE_JOGL));
+        jo.addProperty("seconds", Boolean.valueOf(MainBCU.seconds));
+        jo.addProperty("prefLv", (Number)CommonStatic.getConfig().prefLevel);
+        jo.addProperty("filter", (Number)MainBCU.FILTER_TYPE);
+        jo.addProperty("play_sound", Boolean.valueOf(BCMusic.play));
+        jo.addProperty("volume_BG", (Number)BCMusic.VOL_BG);
+        jo.addProperty("volume_SE", (Number)BCMusic.VOL_SE);
+        jo.addProperty("volume_UI", (Number)BCMusic.VOL_UI);
+        jo.addProperty("edit_lang", Boolean.valueOf(MainLocale.exLang));
+        jo.addProperty("edit_tooltip", Boolean.valueOf(MainLocale.exTTT));
+        jo.addProperty("large_screen", Boolean.valueOf(BattleInfoPage.DEF_LARGE));
+        jo.addProperty("style_light", Boolean.valueOf(MainBCU.light));
+        jo.addProperty("style_nimbus", Boolean.valueOf(MainBCU.nimbus));
+        jo.addProperty("custom_bg", Boolean.valueOf(MainBCU.customBG));
+        jo.addProperty("outline_text", Boolean.valueOf(MainBCU.outlineText));
+        jo.addProperty("highlight_text", Boolean.valueOf(MainBCU.highlightText));
+        jo.addProperty("borderless", Boolean.valueOf(MainBCU.borderless));
+        jo.addProperty("bg_previews", Boolean.valueOf(MainBCU.bgPreviews));
+        jo.addProperty("castle_previews", Boolean.valueOf(MainBCU.castlePreviews));
+        jo.addProperty("author", MainBCU.author);
+        jo.addProperty("rowlayout", Boolean.valueOf(CommonStatic.getConfig().twoRow));
+        jo.add("keybinds", (JsonElement)KeyBinds.write());
+        jo.addProperty("backup_file", CommonStatic.getConfig().backupFile == null ? "None" : CommonStatic.getConfig().backupFile);
+        jo.addProperty("buttonSound", Boolean.valueOf(MainBCU.buttonSound));
+        jo.addProperty("ann0510", Boolean.valueOf(MainBCU.announce0510));
+        jo.addProperty("autosavetime", (Number)MainBCU.autoSaveTime);
+        jo.addProperty("drawBGEffect", Boolean.valueOf(CommonStatic.getConfig().drawBGEffect));
+        jo.addProperty("searchtype", Boolean.valueOf(MainBCU.searchPerKey));
+        jo.addProperty("tolerance", (Number)MainBCU.searchTolerance);
+        jo.addProperty("performance", Boolean.valueOf(CommonStatic.getConfig().performanceModeAnimation));
+        jo.addProperty("usedynamic", Boolean.valueOf(MainBCU.useDynamic));
+        String[] exp = new String[Exporter.curs.length];
+        int i = 0;
+        while (i < exp.length) {
+            exp[i] = Exporter.curs[i] == null ? null : Exporter.curs[i].toString();
+            ++i;
+        }
+        String[] imp = new String[Importer.curs.length];
+        int impIdx = 0;
+        while (impIdx < imp.length) {
+            imp[impIdx] = Importer.curs[impIdx] == null ? null : Importer.curs[impIdx].toString();
+            ++impIdx;
+        }
+        jo.add("export_paths", JsonEncoder.encode(exp));
+        jo.add("import_paths", JsonEncoder.encode(imp));
+        /*
+         * Yuna's Animation Workshop shares user/config.json with the main BCU University fork.
+         * The upstream option writer only persists fields known to this build, so saving from
+         * Yuna used to drop every main-fork-only setting (multi-line battle, physics, HP
+         * display, boss barrier, ...). Keep top-level keys this build does not own; the values
+         * written above still replace the keys Yuna itself manages.
+         */
+        try {
+            if (f.isFile() && f.length() > 0) {
+                try (InputStreamReader reader = new InputStreamReader(Files.newInputStream(f.toPath()), StandardCharsets.UTF_8)) {
+                    JsonElement previous = JsonParser.parseReader(reader);
+                    if (previous != null && previous.isJsonObject()) {
+                        JsonObject old = previous.getAsJsonObject();
+                        for (String k : old.keySet())
+                            if (!jo.has(k))
+                                jo.add(k, old.get(k));
+                    }
+                }
+            }
+        } catch (Throwable th) {
+            /* unreadable previous config: fall back to writing the fields this build knows */
+        }
+        try (OutputStreamWriter w = new OutputStreamWriter(Files.newOutputStream(f.toPath()), StandardCharsets.UTF_8)) {
+            w.write(jo.toString());
+        }
+        catch (Exception e) {
+            CommonStatic.ctx.noticeErr(e, Context.ErrType.ERROR, "failed to write config");
+        }
+    }
+}
