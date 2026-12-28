@@ -46,7 +46,7 @@ extends Page {
     private final JLabel seicon = new OutlineText.Label("Source of enemy icon: battlecats-db.com");
     private final JLabel sgifau = new OutlineText.Label("Author of GIF exporter: Kevin Weiner, FM Software");
     private final JLabel welcome = new OutlineText.Label("Welcome " + MainBCU.author + "!");
-    private final JLabel edition = new OutlineText.Label("BCU 0-5-8-11 Yuna's Animation Workshop 1.0.0.0");
+    private final JLabel edition = new OutlineText.Label("BCU 0-5-8-13 Yuna's Animation Workshop 1.0.0.0");
     private final JBTN vuni = new JBTN(0, "vuni");
     private final JBTN vene = new JBTN(0, "vene");
     private final JBTN vsta = new JBTN(0, "vsta");
@@ -273,4 +273,3 @@ extends Page {
         this.tips.setText("<html>" + tipLang[(int)(Math.random() * (double)tipLang.length)] + "</html>");
     }
 }
-

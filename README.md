@@ -1,10 +1,10 @@
-# BCU 0-5-8-11 Yuna's Animation Workshop 1.0.0.0
+# BCU 0-5-8-13 Yuna's Animation Workshop 1.0.0.0
 
 **by Datanya**
 
 ## English
 
-Yuna's Animation Workshop is a BCU 0-5-8-11 build made for working with animations. The main difference is in the animation tools.
+Yuna's Animation Workshop is a BCU 0-5-8-13 build made for working with animations. The main difference is in the animation tools.
 
 Why the name? I don't really know either. It was originally going to be Yuria's Animation Workshop, but after thinking it over I went with Yuna's Animation Workshop.
 For the record, no one on the dev team is named Yuna.
@@ -24,13 +24,13 @@ Animation files stay in the original text format. There are also a few old bugs 
 Okay, this really isn't much different from the original—after all, I only changed the animation side.
 Back up your pack first (especially `user/` and your old JAR). Drop the JAR into the pack root, next to `BCU_lib/` and `assets/`, and start it. Existing saves and workspace animations work as they are. Java 8 or newer is required.
 
-- JAR: `BCU 0-5-8-11 Yuna's Animation Workshop.jar`
+- JAR: `BCU 0-5-8-13 Yuna's Animation Workshop.jar`
 - Version: `1.0.0.0`
-- SHA-256: `E43BDA994C631ED034BF47E695448D1D1F4834D577CB008925596FB3E640157B`
+- SHA-256: `AF8051B2B82C86080AE4CC8EA23A85CA52C06B073C4FD55EEFCB0C1B8E50F69D`
 
 ## 繁體中文
 
-Yuna's Animation Workshop 是以 BCU 0-5-8-11 為底做的動畫工具版。差別主要在動畫工具。
+Yuna's Animation Workshop 是以 BCU 0-5-8-13 為底做的動畫工具版。差別主要在動畫工具。
 爲什麽要叫這個名字呢我也不知道，本來是要叫尤里亞的動畫工房的最後想想還是叫尤娜的動畫工房了
 事先説明，製作組并沒有一個叫尤娜的人
 製作這個是爲了方便大家做動畫，以及省得用
@@ -48,6 +48,6 @@ Yuna's Animation Workshop 是以 BCU 0-5-8-11 為底做的動畫工具版。差�
 好吧和原版其實沒啥差別畢竟我也只改了動畫
 先備份整合包（尤其是 `user/` 和舊 JAR）。把 JAR 放到整合包根目錄、`BCU_lib/` 和 `assets/` 旁邊，直接啟動即可；原本的存檔和 workspace 動畫都能繼續用。需要 Java 8 以上。
 
-- JAR：`BCU 0-5-8-11 Yuna's Animation Workshop.jar`
+- JAR：`BCU 0-5-8-13 Yuna's Animation Workshop.jar`
 - 版本：`1.0.0.0`
-- SHA-256：`E43BDA994C631ED034BF47E695448D1D1F4834D577CB008925596FB3E640157B`
+- SHA-256：`AF8051B2B82C86080AE4CC8EA23A85CA52C06B073C4FD55EEFCB0C1B8E50F69D`
