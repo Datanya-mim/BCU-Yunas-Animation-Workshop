@@ -746,7 +746,13 @@ public class MaanimEasingCanvas extends JPanel implements MouseListener, MouseMo
         try {
             if (this.sourcePart != null && this.sourceRow >= 0 && this.sourcePart.moves != null
                     && this.sourceRow < this.sourcePart.moves.length)
-                return (float)this.sourcePart.moves[this.sourceRow][0] + this.previewPos;
+                /*
+                 * Moves loaded from a maanim are shifted when the part starts at a negative frame
+                 * and the shift is stored in Part.off. The preview time is the raw frame
+                 * coordinate, so it must subtract off again (it may be negative).
+                 */
+                return (float)(this.sourcePart.moves[this.sourceRow][0] - this.sourcePart.off)
+                        + this.previewPos;
         } catch (Throwable th) {
         }
         return this.previewPos;

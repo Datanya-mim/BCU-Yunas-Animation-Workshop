@@ -123,7 +123,12 @@ public final class EasingMotionPreview {
                 return false;
             ent = new EAnimD(anim, anim.mamodel, use, type);
             float len = Math.max(1.0f, (float) Math.max(ma.max, 1));
-            float f = Math.max(0.0f, Math.min(len, frame));
+            /*
+             * A part starting at a negative frame has a negative raw start time
+             * (Part.off records the shift applied when it was validated). Preview frames
+             * are raw frame coordinates, so keep negative times and only clamp the end.
+             */
+            float f = Math.min(len, frame);
             ent.setTime(f);
             if (mode != MODE_FULL) {
                 int pid = selected.ints[0];
