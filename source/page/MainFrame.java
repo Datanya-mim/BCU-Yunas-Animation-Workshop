@@ -177,7 +177,8 @@ extends JFrame {
     public static final String WORKSHOP_VERSION = "1.0.0.0";
 
     public MainFrame(String ver) {
-        super(String.valueOf(Page.get(0, "title")) + " Ver " + ver + " Yuna's Animation Workshop " + WORKSHOP_VERSION);
+        /* The program window title stays in English regardless of the interface language. */
+        super("Battle Cats Ultimate Ver " + ver + " Yuna's Animation Workshop " + WORKSHOP_VERSION);
         installAppIcon(this);
         this.setLayout(null);
         this.addListener();
@@ -544,4 +545,3 @@ extends JFrame {
         }
     }
 }
-
