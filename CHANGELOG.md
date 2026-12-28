@@ -4,11 +4,11 @@
 
 ### English
 
-Base package updated from BCU 0-5-8-11 to BCU 0-5-8-13 (upstream 0.7.24.0 / MainBCU.ver 50813). The animation tools and their behavior are unchanged; existing saves and workspace animations continue to work. The offline base still omits the online update/download classes.
+Base package updated from BCU 0-5-8-11 to BCU 0-5-8-13 (upstream 0.7.24.0 / MainBCU.ver 50813). The animation tools and their behavior are unchanged; existing saves and workspace animations continue to work. The offline base still omits the online update/download classes. The new INTERFERENCE effect's animation files are not shipped with the upstream 0-5-8-13 release; when they are missing, the effect falls back to the existing Up animation.
 
 ### 繁體中文
 
-底包由 BCU 0-5-8-11 更新至 BCU 0-5-8-13（上游 0.7.24.0／MainBCU.ver 50813）。動畫工具與行為不變，既有存檔與 workspace 動畫可繼續使用；離線底包同樣不含線上更新／下載類別。
+底包由 BCU 0-5-8-11 更新至 BCU 0-5-8-13（上游 0.7.24.0／MainBCU.ver 50813）。動畫工具與行為不變，既有存檔與 workspace 動畫可繼續使用；離線底包同樣不含線上更新／下載類別。上游 0-5-8-13 未附新 INTERFERENCE 效果的動畫檔，缺少時會退回既有 Up 效果。
 
 ## 1.0.0.0 (BCU 0-5-8-11)
 

@@ -45,7 +45,15 @@ BattleStatic {
     }
 
     public static MaModel newIns(String path) {
-        return new MaModel(VFile.readLine(path));
+        Queue<String> qs = VFile.readLine(path);
+        /*
+         * BCU 0-5-8-13 adds the INTERFERENCE effect (interference_up), but the upstream
+         * 0-5-8-13 release did not ship its .mamodel/.maanim files. Reuse the existing
+         * Up effect on older asset packs instead of failing on a missing model.
+         */
+        if (qs == null && path != null && path.contains("interference_up/skill00interference_up"))
+            qs = VFile.readLine(path.replace("interference_up/skill00interference_up", "up/skill_up"));
+        return new MaModel(qs);
     }
 
     public MaModel() {
@@ -475,4 +483,3 @@ BattleStatic {
         return temp[p];
     }
 }
-
