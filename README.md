@@ -13,7 +13,7 @@ This was made to make animation work easier for everyone—and to save you some 
 Here's a quick rundown:
 
 - **Animation Lab (currently, relatively speaking, maybe not much use)**: browse, search and play unit, enemy and workspace animations. It has frame stepping, speed and zoom controls, onion skin, bounds/axes, lint, compatibility checks and a simple profiler, plus PNG/GIF export.
-- **Editors**: the Cut, Model, Animation and Advanced editors get a multi-track timeline, easing curves with live preview, keyframe copy/paste and nudging, drag-wrap, duplicate cleanup, undo/redo, playback speed and batch tools. There are also settings for switching back to the vanilla animation tools, onion skin and drag-wrap. Icon mode switches to a white background automatically, with a button next to it if you want another colour.
+- **Editors**: the Cut, Model, Animation and Advanced editors get a multi-track timeline, easing curves with live preview, keyframe copy/paste and nudging, drag-wrap, duplicate cleanup, undo/redo, playback speed and batch tools. There are also settings for switching back to the vanilla animation tools, onion skin and drag-wrap. Icon mode switches to a white background automatically, with a button next to it if you want another colour. The animation editor also has whole-animation Reverse, loop=-1 → loop=1 Unroll, and a Clear button beside the range field.
 - **Repair and checks**: fixes Black Sun's multi-hit animation names (like `maanim_attack1..9`), checks animation compatibility, and does lint and a data-pack health check.
 - **Way better export**: PNG/GIF output (one cycle or a custom range, with canvas size and auto-fit options); effect animations export too.
 
@@ -26,7 +26,7 @@ Back up your pack first (especially `user/` and your old JAR). Drop the JAR into
 
 - JAR: `BCU 0-5-8-13 Yuna's Animation Workshop.jar`
 - Version: `1.0.0.0`
-- SHA-256: `69F378C8C06EA40F9008C249B1905EBFBDF614107808C8CE648A43762FA3B040`
+- SHA-256: `35403C9C92ADD0E1D3224DE389A84B7B8FB84EF76B4F0495812EDA2E52E117FF`
 
 ## 繁體中文
 
@@ -37,7 +37,7 @@ Yuna's Animation Workshop 是以 BCU 0-5-8-13 為底做的動畫工具版。差�
 
 我稍微介紹一下：
 - **實驗室（目前相對可能也許沒什麽屁用）**：瀏覽、搜尋與播放角色、敵人和 workspace 動畫。可以逐格、調速度和縮放，也有洋蔥皮、軸線／邊界、語意檢查、相容性檢查和簡單的效能測試，並支援 PNG／GIF 匯出。
-- **編輯器**：圖切、模型、動畫與進階編輯器加入多軌時間軸、Easing 曲線即時預覽、關鍵影格複製／貼上／微調、拖曳換幀折返、重複幀整理、復原／重做、播放速度和批次工具；另外提供原版動畫工具開關、洋蔥皮與拖曳換幀設定。圖標模式會自動用白色背景，旁邊的按鈕可以改成其他顏色。
+- **編輯器**：圖切、模型、動畫與進階編輯器加入多軌時間軸、Easing 曲線即時預覽、關鍵影格複製／貼上／微調、拖曳換幀折返、重複幀整理、復原／重做、播放速度和批次工具；另外提供原版動畫工具開關、洋蔥皮與拖曳換幀設定。圖標模式會自動用白色背景，旁邊的按鈕可以改成其他顏色。動畫編輯器也新增整段倒放、loop=-1 → loop=1 展開，以及射程欄旁的清空按鈕。
 - **修復與檢查**：修正黑太陽的多攻擊動畫名稱（諸如 `maanim_attack1..9` ）、檢查動畫相容性，還有語意檢查和資料包健康檢查。
 - **更牛逼的匯出**：可輸出 PNG／GIF（單一週期或自訂區間，可調畫布與自動縮放）；特效動畫也能匯出。
 
@@ -50,4 +50,4 @@ Yuna's Animation Workshop 是以 BCU 0-5-8-13 為底做的動畫工具版。差�
 
 - JAR：`BCU 0-5-8-13 Yuna's Animation Workshop.jar`
 - 版本：`1.0.0.0`
-- SHA-256：`69F378C8C06EA40F9008C249B1905EBFBDF614107808C8CE648A43762FA3B040`
+- SHA-256：`35403C9C92ADD0E1D3224DE389A84B7B8FB84EF76B4F0495812EDA2E52E117FF`

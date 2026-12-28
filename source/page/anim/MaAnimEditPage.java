@@ -123,6 +123,9 @@ implements AbEditPage {
     private final JTF jrange = new JTF("[0,0]");
     private final JBTN autorange = new JBTN(0, "autorange");
     private final JTF jthr = new JTF("200");
+    private final JBTN rangeclear = new JBTN(0, "rangeclear");
+    private final JBTN animReverse = new JBTN(0, "animreverse");
+    private final JBTN animUnroll = new JBTN(0, "animunroll");
     private final JTG lmul = new JTG(0, "setspeed");
     private final JTF tmul = new JTF();
     private final EditHead aep;
@@ -796,6 +799,161 @@ implements AbEditPage {
         this.callBack(null);
     }
 
+    /** Resets the attack-range guide to [0,0] without touching any animation data. */
+    public void clearRange() {
+        if (AnimProductionMode.vanilla()) {
+            return;
+        }
+        this.aep.setRange(new int[]{0, 0});
+        this.setRange();
+        this.callBack(null);
+    }
+
+    /**
+     * Reverses the current maanim in place (same converter as the "Reverse" button).
+     * Returns the number of target groups produced; 0 when there was nothing to reverse.
+     */
+    public int applyReverse() {
+        if (AnimProductionMode.vanilla()) {
+            return 0;
+        }
+        AnimCE ac = this.maet.anim;
+        MaAnim ma = this.maet.ma;
+        if (ac == null || ma == null) {
+            return 0;
+        }
+        this.change(true);
+        int converted = AnimTimeTools.reverse(ma, ac.mamodel);
+        if (converted <= 0) {
+            this.change(false);
+            return 0;
+        }
+        ac.unSave("maanim reverse");
+        this.callBack(null);
+        this.change(false);
+        this.setB(ac, this.jlt.getSelectedIndex());
+        SwingUtilities.invokeLater(this::syncTimelineDialog);
+        return converted;
+    }
+
+    /**
+     * Expands every loop=-1 track to the target total frame length (same converter as the
+     * "Unroll -1" button). Returns the number of converted tracks; 0 when nothing changed.
+     */
+    public int applyUnroll(int target) {
+        if (AnimProductionMode.vanilla() || target <= 0 || target > AnimTimeTools.MAX_UNROLL_FRAMES) {
+            return 0;
+        }
+        AnimCE ac = this.maet.anim;
+        MaAnim ma = this.maet.ma;
+        if (ac == null || ma == null) {
+            return 0;
+        }
+        this.change(true);
+        int converted = AnimTimeTools.unrollLoopMinus1(ma, target, ac.mamodel);
+        if (converted <= 0) {
+            this.change(false);
+            return 0;
+        }
+        ac.unSave("maanim unroll -1 to " + target);
+        this.callBack(null);
+        this.change(false);
+        this.setB(ac, this.jlt.getSelectedIndex());
+        SwingUtilities.invokeLater(this::syncTimelineDialog);
+        return converted;
+    }
+
+    private boolean hasKeyframes(MaAnim ma) {
+        if (ma == null || ma.parts == null) {
+            return false;
+        }
+        int lim = Math.min(ma.n, ma.parts.length);
+        for (int i = 0; i < lim; ++i) {
+            if (ma.parts[i] != null && ma.parts[i].n > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void onAnimReverse() {
+        if (AnimProductionMode.vanilla()) {
+            return;
+        }
+        MaAnim ma = this.maet.ma;
+        if (ma == null) {
+            return;
+        }
+        String title = Page.get(0, "animreverse");
+        if (!this.hasKeyframes(ma)) {
+            Opts.pop(Page.get(0, "animreverseempty"), title);
+            return;
+        }
+        if (!Opts.conf(Page.get(0, "animreverseconf"))) {
+            return;
+        }
+        try {
+            if (this.applyReverse() <= 0) {
+                Opts.pop(Page.get(0, "animreverseempty"), title);
+            }
+        } catch (Throwable t) {
+            Opts.pop(String.valueOf(t), title);
+        }
+    }
+
+    private void onAnimUnroll() {
+        if (AnimProductionMode.vanilla()) {
+            return;
+        }
+        MaAnim ma = this.maet.ma;
+        if (ma == null) {
+            return;
+        }
+        String title = Page.get(0, "animunroll");
+        if (AnimTimeTools.countLoopMinus1(ma) <= 0) {
+            Opts.pop(Page.get(0, "animunrollnone"), title);
+            return;
+        }
+        Object input = javax.swing.JOptionPane.showInputDialog(this,
+                Page.get(0, "animunrollprompt"), title,
+                javax.swing.JOptionPane.QUESTION_MESSAGE, null, null,
+                String.valueOf(Math.max(1, ma.max)));
+        if (!(input instanceof String)) {
+            return;
+        }
+        int target;
+        try {
+            target = Integer.parseInt(((String)input).trim());
+        } catch (NumberFormatException ex) {
+            Opts.pop(Page.get(0, "animunrollbad"), title);
+            return;
+        }
+        if (target <= 0 || target > AnimTimeTools.MAX_UNROLL_FRAMES) {
+            Opts.pop(Page.get(0, "animunrollbad"), title);
+            return;
+        }
+        try {
+            if (this.applyUnroll(target) <= 0) {
+                Opts.pop(Page.get(0, "animunrollnone"), title);
+            }
+        } catch (Throwable t) {
+            Opts.pop(String.valueOf(t), title);
+        }
+    }
+
+    /** Accessors used by the headless UI checks. */
+    public JButton reverseButtonForTest() {
+        return this.animReverse;
+    }
+
+    public JButton unrollButtonForTest() {
+        return this.animUnroll;
+    }
+
+    public JButton clearRangeButtonForTest() {
+        return this.rangeclear;
+    }
+
     public void setRange() {
         String txt = Arrays.toString(this.aep.ranges);
         if (!txt.equals(this.jrange.getText())) {
@@ -859,12 +1017,15 @@ implements AbEditPage {
         MaAnimEditPage.set(this.tlopen, x, y, 1200, 760, 200, 50);
         MaAnimEditPage.set(this.easevis, x, y, 1200, 820, 200, 50);
         MaAnimEditPage.set(this.animExport, x, y, 1200, 880, 200, 50);
+        MaAnimEditPage.set(this.animReverse, x, y, 1200, 940, 200, 50);
+        MaAnimEditPage.set(this.animUnroll, x, y, 1200, 1000, 200, 50);
         MaAnimEditPage.set(this.camres, x, y, 350, 0, 200, 50);
         MaAnimEditPage.set(this.zomres, x, y, 560, 0, 200, 50);
         MaAnimEditPage.set(this.range, x, y, 762, 0, 80, 50);
         MaAnimEditPage.set(this.jrange, x, y, 845, 0, 100, 50);
-        MaAnimEditPage.set(this.autorange, x, y, 1960, 1200, 120, 50);
-        MaAnimEditPage.set(this.jthr, x, y, 2085, 1200, 90, 50);
+        MaAnimEditPage.set(this.autorange, x, y, 1955, 1200, 100, 50);
+        MaAnimEditPage.set(this.rangeclear, x, y, 2060, 1200, 100, 50);
+        MaAnimEditPage.set(this.jthr, x, y, 2165, 1200, 85, 50);
         MaAnimEditPage.set(this.polish, x, y, 500, 1200, 200, 50);
         MaAnimEditPage.set(this.adda, x, y, 0, 1200, 290, 45);
         MaAnimEditPage.set(this.rema, x, y, 0, 1245, 290, 45);
@@ -954,6 +1115,8 @@ implements AbEditPage {
         this.timeline.setMarks(this.hitMarkArray());
         this.tlopen.setEnabled(this.maet.ma != null);
         this.easevis.setEnabled(this.maet.ma != null);
+        this.animReverse.setEnabled(this.maet.ma != null);
+        this.animUnroll.setEnabled(this.maet.ma != null);
         this.syncTimelineDialog();
         this.sb.paint(this.sb.getGraphics());
         this.ab.draw();
@@ -1117,6 +1280,8 @@ implements AbEditPage {
         this.tlopen.addActionListener(a -> this.openTimelineDialog());
         this.easevis.addActionListener(a -> this.openEasingVisualizer());
         this.animExport.setLnr(e -> this.openExportDialog());
+        this.animReverse.addActionListener(a -> this.onAnimReverse());
+        this.animUnroll.addActionListener(a -> this.onAnimUnroll());
         this.camres.setLnr(x -> {
             AnimBox.ori.x = 0.0f;
             AnimBox.ori.y = 0.0f;
@@ -1416,10 +1581,10 @@ implements AbEditPage {
         }
         this.vanillaApplied = vanilla;
         java.awt.Component[] forkTools = new java.awt.Component[]{
-                this.timeline, this.tlopen, this.easevis, this.animExport, this.advs,
+                this.timeline, this.tlopen, this.easevis, this.animExport, this.animReverse, this.animUnroll, this.advs,
                 this.polish, this.merge, this.addfs, this.jstfs,
                 this.addvs, this.jstvs, this.trimfs, this.jtrim,
-                this.range, this.jrange, this.autorange, this.jthr,
+                this.range, this.jrange, this.autorange, this.rangeclear, this.jthr,
                 this.lmul, this.tmul
         };
         for (java.awt.Component c : forkTools) {
@@ -1442,6 +1607,10 @@ implements AbEditPage {
         this.add(this.tlopen);
         this.add(this.easevis);
         this.add(this.animExport);
+        this.add(this.animReverse);
+        this.add(this.animUnroll);
+        this.animReverse.setEnabled(false);
+        this.animUnroll.setEnabled(false);
         this.add(this.aep);
         this.add(this.back);
         this.add(this.camres);
@@ -1474,9 +1643,12 @@ implements AbEditPage {
         this.add(this.range);
         this.add(this.jrange);
         this.add(this.autorange);
+        this.add(this.rangeclear);
         this.add(this.jthr);
         this.autorange.addActionListener(e -> this.autoRange());
+        this.rangeclear.addActionListener(e -> this.clearRange());
         AnimTip.set(this.autorange, "tip_autorange");
+        AnimTip.set(this.rangeclear, "tip_rangeclear");
         AnimTip.set(this.jthr, "tip_autorange");
         this.jrange.setLnr(l -> {
             if (AnimProductionMode.vanilla()) {
@@ -1517,6 +1689,8 @@ implements AbEditPage {
         AnimTip.set(this.tlopen, "tip_animtimeline");
         AnimTip.set(this.easevis, "tip_easevis");
         AnimTip.set(this.animExport, "tip_animexport");
+        AnimTip.set(this.animReverse, "tip_animreverse");
+        AnimTip.set(this.animUnroll, "tip_animunroll");
         AnimTip.set(this.addp, "tip_addp");
         AnimTip.set(this.remp, "tip_remp");
         AnimTip.set(this.advs, "tip_advs");
@@ -1629,6 +1803,8 @@ implements AbEditPage {
             if (ac != null && (ind < 0 || ind >= ((AnimU.UType[])ac.types).length))
                 return;
             MaAnim anim = ac == null || ind < 0 ? null : ac.getMaAnim(((AnimU.UType[])ac.types)[ind]);
+            this.animReverse.setEnabled(anim != null);
+            this.animUnroll.setEnabled(anim != null);
             this.addp.setEnabled(anim != null);
             this.adda.setEnabled(this.curAnim != null
                     && this.curAnim.id != null

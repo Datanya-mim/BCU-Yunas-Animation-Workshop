@@ -62,8 +62,13 @@ extends BattleObj {
         P p0 = P.newP(-200.0f, 0.0f).times(siz);
         P p1 = P.newP(400.0f, 100.0f).times(siz);
         P p2 = P.newP(0.0f, -300.0f).times(siz);
-        g.drawRect((int)p0.x, (int)p0.y, (int)p1.x, (int)p1.y);
+        /*
+         * fork: the red axis frame below the ground line must use the axis colour too. It used
+         * to be drawn before setColor(0), so it inherited the background paint and disappeared
+         * whenever the red guide line was enabled.
+         */
         g.setColor(0);
+        g.drawRect((int)p0.x, (int)p0.y, (int)p1.x, (int)p1.y);
         g.drawLine(0.0f, 0.0f, (int)p2.x, (int)p2.y);
         P.delete(p0);
         P.delete(p1);
@@ -73,19 +78,22 @@ extends BattleObj {
     public void visualizeRange(FakeGraphics g, float siz) {
         if (common.CommonStatic.getConfig().battle)
             return;
+        int r0 = this.rangePointers[0];
+        int r1 = this.rangePointers[1];
+        if (r0 == 0 && r1 == 0)
+            return;
         g.setColor(3);
         float pmult = siz * 1.25f * 0.32f;
-        if (this.rangePointers[0] != 0 && this.rangePointers[1] != 0) {
-            g.fillRect((int)((float)this.rangePointers[0] * pmult), -300.0f * siz, (int)((float)(this.rangePointers[1] - this.rangePointers[0]) * pmult), 300.0f * siz);
-        } else if (this.rangePointers[0] != 0 || this.rangePointers[1] != 0) {
-            int i = 0;
-            while (i < this.rangePointers.length) {
-                int p = this.rangePointers[i];
-                if (p != 0) {
-                    g.drawLine((float)p * pmult, 0.0f, (float)p * pmult, -300.0f * siz);
-                }
-                ++i;
-            }
+        /*
+         * fork: 0 is a valid range endpoint. Only [0,0] means "off"; [0,500] or [-500,0]
+         * must draw the filled box instead of just a single boundary line.
+         */
+        int lo = Math.min(r0, r1);
+        int hi = Math.max(r0, r1);
+        if (lo == hi) {
+            g.drawLine((float)lo * pmult, 0.0f, (float)lo * pmult, -300.0f * siz);
+        } else {
+            g.fillRect((float)lo * pmult, -300.0f * siz, (float)(hi - lo) * pmult, 300.0f * siz);
         }
     }
 
