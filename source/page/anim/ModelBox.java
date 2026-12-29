@@ -12,7 +12,13 @@ interface ModelBox {
     public static final P ori = new P(0.0f, 0.0f);
 
     public static ModelBox getInstance() {
-
+        // R167: use the JOGL preview when JOGL and the GL image pipeline are active.
+        if (MainBCU.USE_JOGL && common.system.fake.ImageBuilder.builder instanceof jogl.util.GLIB) {
+            try {
+                return new GLModelBox();
+            } catch (Throwable th) {
+            }
+        }
         return new BufferedModel();
     }
 
@@ -28,4 +34,3 @@ interface ModelBox {
 
     public Point getPoint(Point var1);
 }
-

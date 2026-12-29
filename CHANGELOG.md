@@ -2,6 +2,28 @@
 
 ## 1.0.0.0 (BCU 0-5-8-13)
 
+### University animation system sync (R166/R167/R169/R171)
+
+### English
+
+- **JOGL previews**: with JOGL and the GL image pipeline enabled, the animation/model editors and Animation Lab render live previews on the GPU; with JOGL off or GL creation failing they keep the software preview. The GL previews support onion skin (reference frame, keyframes, previous/next frames, alpha and counts), and the Lab keeps its five backgrounds, zoom, axis and bounds overlays.
+- **Large previews**: the AbViewPage list/export buttons and DIYViewPage background/confirm buttons no longer overlap the list or the large preview.
+- **Large animations**: large `sprite.png` sheets are decoded once into a bounded 256 MB soft-reference cache, converted to ARGB_PRE with a bulk Graphics2D blit, shared by the editors/Lab/battle, invalidated on save/delete/rename/localize, and preloaded in the background at startup. `AnimCE.load()` no longer pushes a second `initial` undo snapshot, and image recolouring works on a clone instead of the shared cached pixels.
+- **Preview debug overlay**: "Show Time cost in animation/model preview" is a separate switch in Animation production settings (off by default), independent of Show coordinate axis; it covers the editor and ViewBox previews.
+- Not ported: R168 (mouse-routing fix for University's lightweight GLJPanel; Yuna keeps a native GLCanvas, so the existing event checks already work) and R172 (battle pause/Bandicam). The R166 in-battle Time cost switch is also University-only.
+- No mamodel/maanim/imgcut, pack export or save format changes; version remains 1.0.0.0.
+- Verification: YunaSmoke13 **57/57**, YunaConfigPreserveCheck **PASS**, LoadAll **858/858**; Java 8 + JOGL 2.5 real-window probe **18/18** (GLAnimBox onion diff, Lab GLPreview with axis/bounds, GLModelBox); R171 large-sprite probe **8/8** (MMT-静 load about 0.84 s, shared cache unchanged after recolour). JAR 3,315,751 bytes, SHA-256 `D7E0325D27ACFFEC4EDC172CFD708026D761508F48D6D62CC70195EB24D79884`.
+
+### 繁體中文
+
+- **JOGL 預覽**：開啟 JOGL 且圖片管線為 GLIB 時，動畫／模型編輯器與 Animation Lab 的即時預覽改用 GPU；JOGL 關閉或 GL 建立失敗時維持軟體預覽。GL 預覽支援洋蔥皮（參考幀、關鍵影格、前後影格、透明度與張數），實驗室維持五種背景、縮放、軸線與邊界疊加。
+- **大畫面預覽**：AbViewPage 的清單／匯出鈕與 DIYViewPage 的背景色／確認鈕不再壓到清單或大畫面預覽。
+- **大型動畫**：大型 `sprite.png` 只解碼一次，放進預設 256 MB 的 SoftReference 有界快取，以 Graphics2D 批次轉成 ARGB_PRE，供編輯器／實驗室／戰鬥共用；儲存、刪除、改名、另存時主動失效，並在啟動時背景預熱。`AnimCE.load()` 不再重複建立第二份 `initial` 復原快照；重新上色改在複製影像上操作，不再污染共享快取像素。
+- **預覽除錯顯示**：動畫製作設定新增「動畫／模型預覽顯示 Time cost」獨立開關（預設關閉），與「顯示座標軸」分開，套用於編輯器與 ViewBox 預覽。
+- 未移植：R168（University 輕量 GLJPanel 的滑鼠路由修正；Yuna 維持原生 GLCanvas，既有事件判斷已可用）與 R172（戰鬥暫停／Bandicam）。R166 的局內戰鬥 Time cost 開關亦屬 University 專用。
+- 未改 mamodel／maanim／imgcut、pack 匯出或存檔格式；版本維持 1.0.0.0。
+- 驗證：YunaSmoke13 **57/57**、YunaConfigPreserveCheck **PASS**、LoadAll **858/858**；Java 8＋JOGL 2.5 實機探針 **18/18**（GLAnimBox 洋蔥皮差異、Lab GLPreview 軸線／邊界、GLModelBox）；R171 大型圖探針 **8/8**（MMT-静 載入約 0.84 秒、重新上色後共享快取不變）。JAR 3,315,751 bytes，SHA-256 `D7E0325D27ACFFEC4EDC172CFD708026D761508F48D6D62CC70195EB24D79884`。
+
 ### R170 model branch copy
 
 ### English

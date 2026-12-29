@@ -435,6 +435,8 @@ public class CommonStatic {
         public int fullOpa = 90;
         public int[] ints = new int[]{1, 1, 1, 2};
         public boolean ref = true;
+        /** R166: show the "Time cost" overlay in animation/model/ViewBox previews (debug, off by default). */
+        public boolean animTimeCost = false;
         public boolean battle = false;
         public boolean icon = false;
         public boolean twoRow = true;
@@ -542,4 +544,3 @@ public class CommonStatic {
         }
     }
 }
-

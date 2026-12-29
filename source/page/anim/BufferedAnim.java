@@ -46,7 +46,7 @@ implements AnimBox {
             return;
         }
         g.drawImage(this.prev, 0, 0, null);
-        if (CommonStatic.getConfig().ref) {
+        if (CommonStatic.getConfig().animTimeCost) {
             g.setColor(Color.ORANGE);
             g.drawString("Time cost: " + Timer.inter + "%", 20, 20);
         }

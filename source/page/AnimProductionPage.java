@@ -48,6 +48,9 @@ public class AnimProductionPage extends Page {
     private final JCB onionkey = new JCB(0, "onionkey");
     private final JCB onionref = new JCB(0, "onionref");
     private final JCB animDragWrap = new JCB(0, "animdragwrap");
+    private final JL debugSection = new JL(0, "animprod_debugsection");
+    private final JCB animTimeCost = new JCB(0, "animtimecost");
+    private final JLabel debugHint = new JLabel(Page.get(0, "animprod_debughint"));
 
     private boolean syncing;
 
@@ -89,18 +92,24 @@ public class AnimProductionPage extends Page {
         this.add(this.onionkey);
         this.add(this.onionref);
         this.add(this.animDragWrap);
+        this.add(this.debugSection);
+        this.add(this.animTimeCost);
+        this.add(this.debugHint);
 
         this.title.setFont(this.title.getFont().deriveFont(Font.BOLD, 24f));
         this.systemSection.setFont(this.systemSection.getFont().deriveFont(Font.BOLD, 18f));
         this.backspaceSection.setFont(this.backspaceSection.getFont().deriveFont(Font.BOLD, 18f));
         this.editorsSection.setFont(this.editorsSection.getFont().deriveFont(Font.BOLD, 18f));
         this.onionSection.setFont(this.onionSection.getFont().deriveFont(Font.BOLD, 18f));
+        this.debugSection.setFont(this.debugSection.getFont().deriveFont(Font.BOLD, 18f));
         this.hint.setFont(this.hint.getFont().deriveFont(14f));
         this.movedHint.setFont(this.movedHint.getFont().deriveFont(14f));
         this.vanillaNote.setFont(this.vanillaNote.getFont().deriveFont(14f));
         this.backspaceNote.setFont(this.backspaceNote.getFont().deriveFont(14f));
+        this.debugHint.setFont(this.debugHint.getFont().deriveFont(14f));
         this.vanillaNote.setForeground(new java.awt.Color(0xB0, 0x20, 0x30));
         this.backspaceNote.setForeground(new java.awt.Color(0x4A, 0x56, 0x66));
+        this.debugHint.setForeground(new java.awt.Color(0x4A, 0x56, 0x66));
 
         this.back.setLnr(e -> this.changePanel(this.getFront()));
         this.animprod_vanilla.setToolTipText(Page.get(0, "tip_animprod_vanilla"));
@@ -166,6 +175,11 @@ public class AnimProductionPage extends Page {
             if (this.syncing) return;
             CommonStatic.getConfig().animDragWrap = this.animDragWrap.isSelected();
         });
+        this.animTimeCost.addActionListener(a -> {
+            if (this.syncing) return;
+            CommonStatic.getConfig().animTimeCost = this.animTimeCost.isSelected();
+        });
+        this.animTimeCost.setToolTipText(Page.get(0, "tip_animtimecost"));
         this.onionReset.setLnr(a -> this.resetOnion());
         this.onionReset.addActionListener(a -> this.resetOnion());
         this.masterForkOnion.addActionListener(a -> {
@@ -180,6 +194,7 @@ public class AnimProductionPage extends Page {
         this.syncFromConfig();
         this.refreshVanillaUi();
         this.refreshOnionGates();
+        this.refreshDebugGates();
     }
 
     @Override
@@ -193,6 +208,7 @@ public class AnimProductionPage extends Page {
         this.syncFromConfig();
         this.refreshVanillaUi();
         this.refreshOnionGates();
+        this.refreshDebugGates();
     }
 
     private void syncFromConfig() {
@@ -217,6 +233,7 @@ public class AnimProductionPage extends Page {
             this.onionkey.setSelected(c.onionKeyframes);
             this.onionref.setSelected(c.onionRefMark);
             this.animDragWrap.setSelected(c.animDragWrap);
+            this.animTimeCost.setSelected(c.animTimeCost);
         } finally {
             this.syncing = prev;
         }
@@ -254,6 +271,14 @@ public class AnimProductionPage extends Page {
         this.onionref.setEnabled(onionOn);
         this.animDragWrap.setEnabled(onionOn);
         this.onionSection.setEnabled(true);
+    }
+
+    /** R166: the Time cost preview overlay is a debug switch under the effects category, off by default. */
+    private void refreshDebugGates() {
+        boolean on = FeatureMaster.controlActive("effects");
+        this.debugSection.setEnabled(on);
+        this.animTimeCost.setEnabled(on);
+        this.debugHint.setEnabled(on);
     }
 
     private void resetOnion() {
@@ -365,5 +390,8 @@ public class AnimProductionPage extends Page {
         Page.set(this.onionkey, x, y, 1290, 684, 470, 42);
         Page.set(this.onionref, x, y, 50, 750, 1000, 50);
         Page.set(this.animDragWrap, x, y, 1100, 750, 1150, 50);
+        Page.set(this.debugSection, x, y, 50, 820, 700, 34);
+        Page.set(this.animTimeCost, x, y, 50, 862, 1000, 50);
+        Page.set(this.debugHint, x, y, 50, 914, 2150, 34);
     }
 }

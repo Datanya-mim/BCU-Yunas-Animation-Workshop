@@ -188,8 +188,8 @@ extends Page {
             AbViewPage.set(this.gif, x, y, 1700, 1200, 200, 50);
             AbViewPage.set(this.mp4, x, y, 1900, 1200, 200, 50);
 
-            AbViewPage.set(this.animExport, x, y, 150, 590, 200, 50);
-            AbViewPage.set(this.jspt, x, y, 100, 200, 300, 400);
+            AbViewPage.set(this.animExport, x, y, 150, 550, 200, 50);
+            AbViewPage.set(this.jspt, x, y, 100, 200, 300, 340);
             AbViewPage.set(this.jst, x, y, 0, 0, 0, 0);
         } else {
             AbViewPage.set((java.awt.Component)((Object)this.vb), x, y, 1000, 100, 1000, 600);

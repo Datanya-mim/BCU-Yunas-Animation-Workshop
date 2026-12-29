@@ -1,6 +1,12 @@
 
 package page.anim;
 
+import com.jogamp.opengl.GL2;
+import com.jogamp.opengl.GLAutoDrawable;
+import common.CommonStatic;
+import common.system.P;
+import common.system.fake.FakeTransform;
+import common.util.anim.EAnimD;
 import common.util.anim.EAnimI;
 import common.util.anim.MaAnim;
 import java.awt.Color;
@@ -36,6 +42,7 @@ import page.JCB;
 import page.JL;
 import page.JTF;
 import page.Page;
+import main.MainBCU;
 
 public class AnimationLabPage extends Page {
     private static final long serialVersionUID = 1L;
@@ -1429,14 +1436,316 @@ public class AnimationLabPage extends Page {
         }
     }
 
+    /**
+     * R167: JOGL live preview for the Animation Lab. The AWT AnimPreviewRenderer stays the reference
+     * (tests, PNG/GIF export, the profile button); this canvas only replaces the live on-screen paint
+     * when JOGL and GLIB images are active. It mirrors the lab options: five background modes, zoom,
+     * onion skin, axis and bounds overlays. Rendering uses the same GLGraphics/texture path as the
+     * battle and animation-editor JOGL views, so a large animation that costs ~35 ms per frame in
+     * Java2D renders in a few milliseconds here.
+     */
+    private final class GLPreview extends jogl.GLCstd implements java.awt.event.MouseListener {
+        private static final long serialVersionUID = 1L;
+
+        GLPreview() {
+            this.setFocusable(true);
+            this.setBackground(Color.BLACK);
+            this.addMouseListener(this);
+        }
+
+        @Override
+        public void mousePressed(MouseEvent e) {
+            try {
+                this.requestFocusInWindow();
+            } catch (Throwable th) {
+            }
+        }
+
+        @Override
+        public void mouseClicked(MouseEvent e) {
+        }
+
+        @Override
+        public void mouseReleased(MouseEvent e) {
+        }
+
+        @Override
+        public void mouseEntered(MouseEvent e) {
+        }
+
+        @Override
+        public void mouseExited(MouseEvent e) {
+        }
+
+        @Override
+        public void display(GLAutoDrawable drawable) {
+            int w = this.getWidth();
+            int h = this.getHeight();
+            if (w <= 0 || h <= 0)
+                return;
+            ++AnimationLabPage.this.previewPaintCount;
+            EAnimI anim = AnimationLabPage.this.entity;
+            AnimPreviewRenderer.Options opt = AnimationLabPage.this.options();
+            boolean oldRef = false;
+            boolean oldWhite = false;
+            boolean hasAnim = anim != null;
+            float oldTime = 0.0f;
+            int oldSele = -1;
+            jogl.util.GLGraphics g = null;
+            try {
+                oldRef = CommonStatic.getConfig().ref;
+                oldWhite = page.view.ViewBox.Conf.white;
+                CommonStatic.getConfig().ref = false;
+                page.view.ViewBox.Conf.white = false;
+                GL2 gl = drawable.getGL().getGL2();
+                g = new jogl.util.GLGraphics(gl, w, h);
+                this.paintBackground(gl, g, w, h, opt);
+                if (hasAnim) {
+                    try {
+                        oldTime = anim.ind();
+                    } catch (Throwable th) {
+                        oldTime = 0.0f;
+                    }
+                    oldSele = anim.sele;
+                    anim.sele = -1;
+                    float len = 1.0f;
+                    try {
+                        len = Math.max(1.0f, (float)anim.len());
+                    } catch (Throwable th) {
+                        len = 1.0f;
+                    }
+                    float scale = AnimPreviewRenderer.BASE_SCALE * AnimPreviewRenderer.clampZoom(opt.zoom);
+                    float ox = w * AnimPreviewRenderer.ORIGIN_X_RATIO;
+                    float oy = h * AnimPreviewRenderer.ORIGIN_Y_RATIO;
+                    float cur = wrap(AnimationLabPage.this.time, Math.max(1, (int)len));
+                    FakeTransform base = g.getTransform();
+                    g.translate(ox, oy);
+                    if (opt.onion) {
+                        int pc = Math.max(0, Math.min(3, opt.onionPrev));
+                        int nc = Math.max(0, Math.min(3, opt.onionNext));
+                        for (int step = Math.max(pc, nc); step >= 1; --step) {
+                            if (step <= pc)
+                                this.drawGhost(g, anim, cur - (float)step, len, scale,
+                                        opt.onionPrevAlpha * this.ghostFalloff(step));
+                            if (step <= nc)
+                                this.drawGhost(g, anim, cur + (float)step, len, scale,
+                                        opt.onionNextAlpha * this.ghostFalloff(step));
+                        }
+                    }
+                    g.setGlobalAlpha(1.0f);
+                    g.setComposite(0, 0, 0);
+                    anim.setTime(cur);
+                    anim.draw(g, new P(0.0f, 0.0f), scale);
+                    g.setTransform(base);
+                    g.delete(base);
+                    g.setGlobalAlpha(1.0f);
+                    g.setComposite(0, 0, 0);
+                    if (opt.bounds) {
+                        int[] b = null;
+                        try {
+                            b = AnimPreviewRenderer.boundsFor(anim, cur, w, h, scale);
+                        } catch (Throwable th) {
+                            b = null;
+                        }
+                        if (b != null)
+                            this.drawBounds(g, b);
+                    }
+                    if (opt.axis)
+                        this.drawAxis(g, w, h, ox, oy);
+                }
+            } catch (Throwable th) {
+                /* a GL/driver failure must never break the page; keep the last presented frame */
+            } finally {
+                if (hasAnim) {
+                    try {
+                        anim.sele = oldSele;
+                    } catch (Throwable th) {
+                    }
+                    try {
+                        this.restoreTime(anim, oldTime);
+                    } catch (Throwable th) {
+                    }
+                }
+                try {
+                    CommonStatic.getConfig().ref = oldRef;
+                } catch (Throwable th) {
+                }
+                try {
+                    page.view.ViewBox.Conf.white = oldWhite;
+                } catch (Throwable th) {
+                }
+                if (g != null) {
+                    try {
+                        g.dispose();
+                    } catch (Throwable th) {
+                    }
+                }
+                try {
+                    drawable.getGL().getGL2().glFlush();
+                } catch (Throwable th) {
+                }
+            }
+        }
+
+        private void paintBackground(GL2 gl, jogl.util.GLGraphics g, int w, int h,
+                AnimPreviewRenderer.Options opt) {
+            AnimPreviewRenderer.Background bg = opt.background == null
+                    ? AnimPreviewRenderer.Background.GRADIENT : opt.background;
+            if (bg == AnimPreviewRenderer.Background.VIEWER) {
+                int c = -1;
+                try {
+                    c = AnimViewerBg.get();
+                } catch (Throwable th) {
+                    c = -1;
+                }
+                if (c != -1) {
+                    int b = c & 0xFF;
+                    int gr = (c >> 8) & 0xFF;
+                    int r = (c >> 16) & 0xFF;
+                    try {
+                        gl.glClearColor((float)r / 255.0f, (float)gr / 255.0f, (float)b / 255.0f, 1.0f);
+                        gl.glClear(GL2.GL_COLOR_BUFFER_BIT);
+                    } catch (Throwable th) {
+                    }
+                    g.setColor(r, gr, b);
+                    g.fillRect(0.0f, 0.0f, w, h);
+                    return;
+                }
+                bg = AnimPreviewRenderer.Background.GRADIENT;
+            }
+            if (bg == AnimPreviewRenderer.Background.DARK) {
+                g.setColor(24, 26, 32);
+                g.fillRect(0.0f, 0.0f, w, h);
+                return;
+            }
+            if (bg == AnimPreviewRenderer.Background.LIGHT) {
+                g.setColor(242, 244, 248);
+                g.fillRect(0.0f, 0.0f, w, h);
+                return;
+            }
+            if (bg == AnimPreviewRenderer.Background.CHECKER) {
+                final int cell = 20;
+                g.setColor(205, 207, 212);
+                g.fillRect(0.0f, 0.0f, w, h);
+                g.setColor(235, 237, 240);
+                for (int y = 0; y < h; y += cell)
+                    for (int x = 0; x < w; x += cell)
+                        if (((x / cell + y / cell) & 1) == 1)
+                            g.fillRect((float)x, (float)y, (float)cell, (float)cell);
+                return;
+            }
+            int[] c0 = {70, 140, 160};
+            int[] c1 = {85, 185, 205};
+            float cx = w / 2.0f;
+            float cy = h / 2.0f;
+            g.gradRect(0.0f, 0.0f, w, h / 2.0f, cx, 0.0f, c0, cx, cy, c1);
+            g.gradRect(0.0f, h / 2.0f, w, h / 2.0f, cx, cy, c1, cx, h, c0);
+        }
+
+        private float ghostFalloff(int distance) {
+            return distance <= 1 ? 1.0f : (float)Math.pow(0.72, (double)(distance - 1));
+        }
+
+        private void drawGhost(jogl.util.GLGraphics g, EAnimI anim, float frame, float len, float scale,
+                float alpha) {
+            if (alpha <= 0.0f)
+                return;
+            float ft = frame;
+            while (ft < 0.0f)
+                ft += len;
+            while (ft >= len)
+                ft -= len;
+            float a = Math.max(0.0f, Math.min(1.0f, alpha));
+            try {
+                anim.setTime(ft);
+                g.setGlobalAlpha(a);
+                anim.draw(g, new P(0.0f, 0.0f), scale);
+            } finally {
+                g.setGlobalAlpha(1.0f);
+            }
+        }
+
+        private void restoreTime(EAnimI anim, float oldTime) {
+            if (anim == null)
+                return;
+            float t = Float.isNaN(oldTime) ? 0.0f : oldTime;
+            if (t < 0.0f && anim instanceof EAnimD) {
+                ((EAnimD<?>)anim).f = t;
+                return;
+            }
+            anim.setTime(t);
+        }
+
+        private void drawAxis(jogl.util.GLGraphics g, int w, int h, float ox, float oy) {
+            int cx = Math.round(ox);
+            int cy = Math.round(oy);
+            g.colRect(0.0f, cy - 2.0f, w, 5.0f, 20, 20, 20, 160);
+            g.colRect(0.0f, cy - 1.0f, w, 2.0f, 255, 96, 96, 255);
+            g.colRect(cx - 2.0f, 0.0f, 5.0f, h, 20, 20, 20, 160);
+            g.colRect(cx - 1.0f, 0.0f, 2.0f, h, 96, 230, 120, 255);
+            g.colRect(cx - 6.0f, cy - 6.0f, 12.0f, 12.0f, 20, 20, 20, 255);
+            g.colRect(cx - 5.0f, cy - 5.0f, 10.0f, 10.0f, 255, 245, 120, 255);
+        }
+
+        private void drawBounds(jogl.util.GLGraphics g, int[] b) {
+            int x = b[0];
+            int y = b[1];
+            int w = Math.max(1, b[2] - b[0] + 1);
+            int h = Math.max(1, b[3] - b[1] + 1);
+            /* dark outer frame (AWT draws it at -1 inset), then the gold frame */
+            g.colRect(x - 1.0f, y - 1.0f, w + 2.0f, 2.0f, 20, 20, 20, 170);
+            g.colRect(x - 1.0f, y + h - 1.0f, w + 2.0f, 2.0f, 20, 20, 20, 170);
+            g.colRect(x - 1.0f, y - 1.0f, 2.0f, h + 2.0f, 20, 20, 20, 170);
+            g.colRect(x + w - 1.0f, y - 1.0f, 2.0f, h + 2.0f, 20, 20, 20, 170);
+            g.colRect(x, y, w, 2.0f, 255, 214, 64, 255);
+            g.colRect(x, y + h - 2.0f, w, 2.0f, 255, 214, 64, 255);
+            g.colRect(x, y, 2.0f, h, 255, 214, 64, 255);
+            g.colRect(x + w - 2.0f, y, 2.0f, h, 255, 214, 64, 255);
+            int t = Math.min(10, Math.min(w, h) / 3);
+            if (t > 0) {
+                g.colRect(x, y, t, 2.0f, 255, 214, 64, 255);
+                g.colRect(x, y, 2.0f, t, 255, 214, 64, 255);
+                g.colRect(x + w - t, y, t, 2.0f, 255, 214, 64, 255);
+                g.colRect(x + w - 2.0f, y, 2.0f, t, 255, 214, 64, 255);
+                g.colRect(x, y + h - 2.0f, t, 2.0f, 255, 214, 64, 255);
+                g.colRect(x, y + h - t, 2.0f, t, 255, 214, 64, 255);
+                g.colRect(x + w - t, y + h - 2.0f, t, 2.0f, 255, 214, 64, 255);
+                g.colRect(x + w - 2.0f, y + h - t, 2.0f, t, 255, 214, 64, 255);
+            }
+        }
+    }
+
     private final class PreviewPanel extends javax.swing.JPanel implements java.awt.event.MouseListener {
         private static final long serialVersionUID = 1L;
+        private GLPreview glPreview;
 
         PreviewPanel() {
             this.setOpaque(true);
             this.setBackground(Color.BLACK);
             this.setFocusable(true);
             this.addMouseListener(this);
+            // R167: render the live preview on the GPU when JOGL and the GL image pipeline are active.
+            if (MainBCU.USE_JOGL && common.system.fake.ImageBuilder.builder instanceof jogl.util.GLIB) {
+                try {
+                    GLPreview gp = new GLPreview();
+                    this.glPreview = gp;
+                    this.setLayout(new java.awt.BorderLayout());
+                    this.add(gp, java.awt.BorderLayout.CENTER);
+                    gp.addMouseListener(this);
+                } catch (Throwable th) {
+                    this.glPreview = null;
+                    this.removeAll();
+                    this.setLayout(null);
+                }
+            }
+        }
+
+        @Override
+        public void repaint(long tm, int x, int y, int width, int height) {
+            super.repaint(tm, x, y, width, height);
+            GLPreview gp = this.glPreview;
+            if (gp != null)
+                gp.repaint(tm, x, y, width, height);
         }
 
         @Override public void mousePressed(MouseEvent e) {
@@ -1464,6 +1773,8 @@ public class AnimationLabPage extends Page {
             int w = this.getWidth();
             int h = this.getHeight();
             if (w <= 0 || h <= 0)
+                return;
+            if (this.glPreview != null)
                 return;
             ++AnimationLabPage.this.previewPaintCount;
             if (AnimationLabPage.this.previewBuf == null || AnimationLabPage.this.previewBuf.getWidth() != w

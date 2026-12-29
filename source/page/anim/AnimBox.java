@@ -13,7 +13,13 @@ interface AnimBox {
     public static final P ori = new P(0.0f, 0.0f);
 
     public static AnimBox getInstance() {
-
+        // R167: use the JOGL preview when JOGL and the GL image pipeline are active.
+        if (MainBCU.USE_JOGL && common.system.fake.ImageBuilder.builder instanceof jogl.util.GLIB) {
+            try {
+                return new GLAnimBox();
+            } catch (Throwable th) {
+            }
+        }
         return new BufferedAnim();
     }
 
@@ -33,4 +39,3 @@ interface AnimBox {
 
     public Point getPoint(Point var1);
 }
-

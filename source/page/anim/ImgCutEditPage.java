@@ -537,8 +537,15 @@ implements AbEditPage {
                 ImgCut ic = this.icet.anim.imgcut;
                 data = ic.cuts[ind];
             }
-            ReColor.transcolor((BufferedImage)this.icet.anim.getNum().bimg(), data, this.jlf.getSelectedIndex(), this.jlt.getSelectedIndex());
-            this.icet.anim.getNum().mark(FakeImage.Marker.RECOLORED);
+            // R171: large sprites can come from the shared decoded-image cache. Recolour a private copy.
+            FakeImage current = this.icet.anim.getNum();
+            FakeImage editable = current == null ? null : current.cloneImage();
+            if (editable == null) {
+                editable = current;
+            }
+            ReColor.transcolor((BufferedImage)editable.bimg(), data, this.jlf.getSelectedIndex(), this.jlt.getSelectedIndex());
+            editable.mark(FakeImage.Marker.RECOLORED);
+            this.icet.anim.setNum(editable);
             this.icet.anim.ICedited();
         });
         this.jlf.addListSelectionListener(arg0 -> {

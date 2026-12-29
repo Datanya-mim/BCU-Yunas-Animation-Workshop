@@ -258,6 +258,11 @@ extends Page {
         this.setMemo();
         this.refrTips();
         this.addListeners();
+        // R171: warm large workspace sprite sheets on a low-priority background thread.
+        try {
+            common.system.fake.ImageLoadCache.preloadWorkspaceInBackground();
+        } catch (Throwable th) {
+        }
     }
 
     private void setMemo() {

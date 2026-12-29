@@ -193,8 +193,8 @@ implements AbEditPage {
             DIYViewPage.set(this.uni, x, y, 150, 650, 200, 200);
             DIYViewPage.set(this.jcb, x, y, 150, 850, 200, 50);
             DIYViewPage.set(this.ics, x, y, 150, 900, 200, 50);
-            DIYViewPage.set(this.bgColor, x, y, 350, 900, 200, 50);
-            DIYViewPage.set(this.icc, x, y, 150, 950, 200, 50);
+            DIYViewPage.set(this.bgColor, x, y, 150, 950, 200, 50);
+            DIYViewPage.set(this.icc, x, y, 150, 1000, 200, 50);
             DIYViewPage.set(this.rangel, x, y, 970, 50, 110, 50);
             DIYViewPage.set(this.jrange, x, y, 1085, 50, 200, 50);
             DIYViewPage.set(this.jspu, x, y, 0, 0, 0, 0);
@@ -397,4 +397,3 @@ implements AbEditPage {
         this.addListeners();
     }
 }
-

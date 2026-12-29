@@ -455,6 +455,13 @@ public final class AnimPreviewRenderer {
         return BOUNDS_CACHE.size();
     }
 
+    /** R167: probe the current frame's bounds for the live JOGL preview (same probe/cache as exports). */
+    public static synchronized int[] boundsFor(EAnimI anim, float time, int width, int height, float scale) {
+        if (anim == null)
+            return null;
+        return probeBounds(anim, time, width, height, scale);
+    }
+
     public static synchronized int boundsCacheHits() {
         return boundsCacheHits;
     }

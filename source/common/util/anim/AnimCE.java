@@ -10,6 +10,7 @@ import common.pack.Source;
 import common.pack.UserProfile;
 import common.system.VImg;
 import common.system.fake.FakeImage;
+import common.system.fake.ImageLoadCache;
 import common.util.AnimGroup;
 import common.util.Animable;
 import common.util.anim.AnimCI;
@@ -22,6 +23,7 @@ import common.util.anim.Part;
 import common.util.unit.Enemy;
 import common.util.unit.Form;
 import common.util.unit.Unit;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Map;
@@ -140,9 +142,22 @@ extends AnimCI {
     }
 
     public void delete() {
+        ImageLoadCache.invalidate(this.spriteFile());
         AnimCE.map().remove(this.id.id);
         AnimGroup.workspaceGroup.renewGroup();
         new Source.SourceAnimSaver(this.id, this).delete(true);
+    }
+
+    /** R171: cached decoded sprite file for this workspace animation, if any. */
+    private File spriteFile() {
+        if (this.id == null || this.id.pack == null || this.id.id == null)
+            return null;
+        try {
+            return CommonStatic.ctx.getWorkspaceFile("./" + this.id.pack + "/" + this.id.base + "/"
+                    + this.id.id + "/sprite.png");
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     public String getUndo() {
@@ -169,7 +184,9 @@ extends AnimCI {
 
             if (this.id != null && Source.BasePath.ANIM.equals(this.id.base) && this.anims != null)
                 this.types = AnimU.getEntityTypes(Math.max(0, this.anims.length - AnimU.TYPE7.length));
-            this.history("initial");
+            // R171: the constructor already created the initial snapshot; avoid a duplicate full history entry.
+            if (this.history.isEmpty())
+                this.history("initial");
         }
         catch (Exception e) {
             e.printStackTrace();
@@ -209,6 +226,7 @@ extends AnimCI {
                 a.anim = tar;
             }
         }
+        ImageLoadCache.invalidate(this.spriteFile());
         saver.delete(true);
         AnimGroup.workspaceGroup.renewGroup();
     }
@@ -306,6 +324,7 @@ extends AnimCI {
     public void renameTo(String str) {
         this.check();
         String oldId = this.id.id;
+        File oldSprite = this.spriteFile();
         Source.ResourceLocation oldLocation = new Source.ResourceLocation(this.id.pack, oldId, this.id.base);
         Source.ResourceLocation newLocation = new Source.ResourceLocation(this.id.pack, str, this.id.base);
         Source.Workspace.validate(newLocation);
@@ -316,6 +335,9 @@ extends AnimCI {
         Source.SourceAnimSaver oldSaver = new Source.SourceAnimSaver(oldLocation, this);
         oldSaver.delete(false);
         this.id.id = newLocation.id;
+        File newSprite = this.spriteFile();
+        ImageLoadCache.invalidate(oldSprite);
+        ImageLoadCache.invalidate(newSprite);
         if (this.id.pack.equals("_local")) {
             AnimCE.map().remove(oldId);
             AnimCE.map().put(this.id.id, this);
@@ -460,6 +482,7 @@ extends AnimCI {
 
         common.util.anim.AnimBackup.snapshot(this.id);
         new Source.SourceAnimSaver(this.id, this).saveAll();
+        ImageLoadCache.invalidate(this.spriteFile());
     }
 
     public void saveIcon() {
@@ -468,6 +491,7 @@ extends AnimCI {
 
     public void saveImg() {
         new Source.SourceAnimSaver(this.id, this).saveSprite();
+        ImageLoadCache.invalidate(this.spriteFile());
     }
 
     public void saveUni() {
