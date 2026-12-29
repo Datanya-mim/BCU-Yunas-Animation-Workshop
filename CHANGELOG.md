@@ -2,6 +2,22 @@
 
 ## 1.0.0.0 (BCU 0-5-8-13)
 
+### R175 range-only timeline extend/shorten + wrap-safe timeline toolbar
+
+### English
+
+- **Range-only time stretch**: the multi-lane timeline now has a **Range** row. Type start/end frames and a multiplier above 1, then press **Extend** or **Shorten**; or Shift+drag the ruler to pick the range; or select keyframes and press **From keys** to fill the earliest/latest selected frames. Only keyframes inside the range are rescaled; later keyframes shift by the same duration delta, and earlier keys stay put. Values, easing, part names, loop counts and other tracks are untouched. Extending/shortening always changes the range by at least one frame; a shortening that would round keyframes onto the same frame is rejected without changing anything. One undo entry per operation.
+- **Timeline toolbar layout**: the toolbar wraps by available width and grows in height, so Lint/Close no longer land on top of the row below when the window is narrow. The 1500 px default shows three clean rows (edit tools / scale + easing + lint + close / range).
+- Ten-language labels, tooltips and messages added (`tlrange`, `tlrangemul`, `tlrangeextend`, `tlrangeshrink`, `tlrangefromsel`, `tlrangehint`, `tlrangebad`, `tlrangeoverlap`, `tlrangeempty`, `tlrangeok`), plus an updated timeline hint. No animation, project or save-format changes; version remains 1.0.0.0.
+- Verification: YunaSmoke13 **67/67** (10–20f ×2 → 10–30f with tail 30→40, then ×0.5 back; dialog fields and stretch API present), YunaConfigPreserveCheck **PASS**, YunaJoglProbe **18/18**, LoadAll **864/864**. JAR 3,327,272 bytes, SHA-256 `C2C2269DDDF74AAD5CB0038C9EE30D98B0F42D41420A46198E87512B78BFC1A9`.
+
+### 繁體中文
+
+- **區間倍率縮放**：多軌時間軸新增「區間」工具列：輸入開始／結束幀與大於 1 的倍率後按「延長」或「縮短」；也可在尺標上 Shift+拖曳選取，或選取關鍵影格後按「從選取」帶入最早／最晚選取幀。只縮放區間內的關鍵影格，之後的關鍵影格整體平移，之前的不動；數值、easing、部件名稱、loop 次數與其他軌道不變。每次至少改變 1 幀；縮短若會令關鍵影格捨入到同一幀，整次修改會被拒絕，不會只改一半。一次操作一筆 undo。
+- **工具列排版**：工具列依可用寬度自動換行並增高，縮小視窗時「語意檢查／關閉」不再壓到下一列；1500 px 預設為三列（編輯工具／縮放＋easing＋檢查＋關閉／區間）。
+- 十語系新增 10 個 key（`tlrange`、`tlrangemul`、`tlrangeextend`、`tlrangeshrink`、`tlrangefromsel`、`tlrangehint`、`tlrangebad`、`tlrangeoverlap`、`tlrangeempty`、`tlrangeok`），並更新時間軸提示；未改動畫、專案或存檔格式；版本維持 1.0.0.0。
+- 驗證：YunaSmoke13 **67/67**（10–20f ×2 → 10–30f，尾端 30→40；再 ×0.5 還原；對話框欄位與縮放 API）、YunaConfigPreserveCheck **PASS**、YunaJoglProbe **18/18**、LoadAll **864/864**。JAR 3,327,272 bytes，SHA-256 `C2C2269DDDF74AAD5CB0038C9EE30D98B0F42D41420A46198E87512B78BFC1A9`。
+
 ### R174 optional multi-attack one-click export + JOGL entry fix on Java 9+
 
 ### English

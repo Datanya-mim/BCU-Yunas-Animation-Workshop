@@ -1,4 +1,21 @@
-
+/*
+ * BCU University fork - multi-lane keyframe timeline for the animation editors.
+ *
+ * The original timeline only showed the keyframes of the selected part and used clicks to seek.
+ * This version keeps that legacy API (setData / getPart / getLen / frameAt / render) for older
+ * callers and adds a multi-lane editing mode:
+ *   - one lane per MaAnim part, all keyframes visible
+ *   - click / drag the ruler or empty space to seek
+ *   - click a diamond to select; Shift/Ctrl toggles multi-selection
+ *   - drag selected diamonds horizontally to retime them in one step (one undo entry)
+ *   - Shift+drag the ruler to mark a time range; stretchRange() extends or shortens only
+ *     that range and shifts the following keys (one undo entry)
+ *   - Delete / Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+A / arrow nudge / reverse / time-scale / easing
+ *   - Ctrl+wheel zoom, Shift+wheel pan, zoom buttons in the window
+ *
+ * All mutations go through MaAnim/Part and call anim.unSave(description), so the normal undo /
+ * redo buttons keep working. Rendering is pure AWT; no game assets are needed.
+ */
 package page.anim;
 
 import common.util.anim.AnimCE;
@@ -44,6 +61,8 @@ public class AnimTimeline extends JComponent implements Scrollable {
     private static final Color TEXT_DIM = new Color(128, 140, 162);
     private static final Color MARK = new Color(255, 120, 180);
     private static final Color BORDER = new Color(80, 88, 108);
+    private static final Color RANGE_FILL = new Color(100, 160, 255, 44);
+    private static final Color RANGE_EDGE = new Color(130, 185, 255, 210);
 
     private static final int LABEL_W = 168;
     private static final int RULER_H = 24;
@@ -55,6 +74,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
     private Runnable onEdited;
     private java.util.function.Consumer<String> statusSink;
 
+    /* legacy single-part display (kept for TimelineCheck and old callers) */
     private Part part;
     private Part[] laneParts = new Part[0];
     private MaAnim ma;
@@ -66,23 +86,33 @@ public class AnimTimeline extends JComponent implements Scrollable {
     private int[] marks = new int[0];
     private int currentPart = -1;
 
+    /* keyframe bookkeeping for legacy dirty detection */
     private int lastN = -1;
     private int lastMoves = -1;
     private int lastSig = 0;
     private int selfSig = 0;
 
+    /* view transform (multi-lane) */
     private double viewStart = 0.0;
     private double viewLen = 0.0;
 
+    /* selection and drag state */
     private final LinkedHashSet<Long> selected = new LinkedHashSet<Long>();
     private boolean dragging = false;
     private boolean scrubbing = false;
     private boolean dragMoved = false;
+    private boolean rangeDragging = false;
+    private boolean rangeMoved = false;
+    private int rangeAnchor = 0;
     private double dragStartFrame = 0.0;
     private double dragStartX = 0.0;
     private int dragDelta = 0;
     private long dragHitKey = -1L;
     private int lastKeyPart = -1;
+    private int rangeStart = -1;
+    private int rangeEnd = -1;
+    private Runnable onSelectionChanged;
+    private Runnable onRangeChanged;
 
     public AnimTimeline(java.util.function.IntConsumer seek) {
         this.seek = seek;
@@ -160,8 +190,20 @@ public class AnimTimeline extends JComponent implements Scrollable {
         });
     }
 
+    /* ------------------------------------------------------------------ data sync */
+
     public void setOnEdited(Runnable r) {
         this.onEdited = r;
+    }
+
+    /** called whenever the selected keyframes change (including after edits) */
+    public void setOnSelectionChanged(Runnable r) {
+        this.onSelectionChanged = r;
+    }
+
+    /** called when a Shift+drag on the ruler finishes choosing a time range */
+    public void setOnRangeChanged(Runnable r) {
+        this.onRangeChanged = r;
     }
 
     public void setStatusSink(java.util.function.Consumer<String> sink) {
@@ -173,15 +215,38 @@ public class AnimTimeline extends JComponent implements Scrollable {
             this.statusSink.accept(s == null ? "" : s);
     }
 
+    private void notifySelectionChanged() {
+        if (this.onSelectionChanged != null) {
+            try {
+                this.onSelectionChanged.run();
+            } catch (Throwable t) {
+            }
+        }
+    }
+
+    private void notifyRangeChanged() {
+        if (this.onRangeChanged != null) {
+            try {
+                this.onRangeChanged.run();
+            } catch (Throwable t) {
+            }
+        }
+    }
+
+    /** legacy single-part mode */
     public void setData(Part p, int length, float current) {
         boolean wasMulti = this.ma != null;
         Part oldPart = this.part;
         int oldLen = this.len;
         float oldTime = this.time;
+        boolean hadSelection = !this.selected.isEmpty();
         this.ma = null;
         this.anim = null;
         this.laneParts = new Part[0];
         this.selected.clear();
+        this.rangeStart = -1;
+        this.rangeEnd = -1;
+        this.rangeDragging = false;
         this.part = p;
         this.len = Math.max(1, length);
         this.time = current;
@@ -203,8 +268,14 @@ public class AnimTimeline extends JComponent implements Scrollable {
         }
         if (dirty)
             this.repaint();
+        if (hadSelection)
+            this.notifySelectionChanged();
     }
 
+    /**
+     * multi-lane mode. Rebuilds lanes when the MaAnim structure changes; playhead-only changes
+     * cost only a repaint and never lose the selection.
+     */
     public void setAnimation(AnimCE anim, MaAnim ma, int length, float current) {
         if (ma == null) {
             this.setData(null, length, current);
@@ -242,6 +313,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
             this.dragDelta = 0;
             this.revalidate();
             this.repaint();
+            this.notifySelectionChanged();
         } else if (Math.abs(current - this.time) > 0.001f) {
             this.repaint();
         }
@@ -286,6 +358,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         return this.currentPart;
     }
 
+    /** fork: jump the playhead (used by the lint dialog / timeline toolbar) */
     public void seekTo(int frame) {
         int f = Math.max(0, Math.min(this.len, frame));
         if (this.seek != null)
@@ -293,6 +366,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         this.repaint();
     }
 
+    /** fork: focus a part lane without changing the keyframe selection */
     public void focusPart(int partIndex) {
         if (partIndex >= 0 && partIndex < this.laneParts.length) {
             this.currentPart = partIndex;
@@ -311,6 +385,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         return this.mark;
     }
 
+    /** fork: multiple hit / reference marks shown on the timeline (the active mark is drawn brighter) */
     public void setMarks(int[] frames) {
         int[] out = new int[0];
         if (frames != null && frames.length > 0) {
@@ -356,6 +431,25 @@ public class AnimTimeline extends JComponent implements Scrollable {
         return !this.selected.isEmpty();
     }
 
+    /** earliest and latest effective frame of the selected keys, or null when nothing is selected */
+    public int[] selectionFrameRange() {
+        int min = Integer.MAX_VALUE;
+        int max = Integer.MIN_VALUE;
+        for (Long k : this.selected) {
+            int pi = (int)(k.longValue() >>> 32);
+            int row = (int)(k.longValue() & 0xffffffffL);
+            Part p = this.partAt(pi);
+            if (p == null || p.moves == null || row < 0 || row >= p.n || row >= p.moves.length
+                    || p.moves[row] == null)
+                continue;
+            int eff = p.moves[row][0] - p.off;
+            min = Math.min(min, eff);
+            max = Math.max(max, eff);
+        }
+        return min == Integer.MAX_VALUE ? null : new int[]{min, max};
+    }
+
+    /** selected keys in the form partIndex -> row indices (rows are current indices) */
     public Map<Integer, int[]> selectedRowsByPart() {
         LinkedHashMap<Integer, List<Integer>> group = new LinkedHashMap<Integer, List<Integer>>();
         for (Long k : this.selected) {
@@ -384,6 +478,52 @@ public class AnimTimeline extends JComponent implements Scrollable {
         }
         return out;
     }
+
+    /* ------------------------------------------------------------------ range selection */
+
+    /** highest frame that can carry a keyframe (the animation's last effective frame) */
+    public int getFrameMax() {
+        return this.ma == null ? 0 : Math.max(0, this.ma.max);
+    }
+
+    public boolean hasRange() {
+        return this.rangeStart >= 0 && this.rangeEnd >= this.rangeStart;
+    }
+
+    public int getRangeStart() {
+        return this.rangeStart;
+    }
+
+    public int getRangeEnd() {
+        return this.rangeEnd;
+    }
+
+    /** marks an inclusive effective-frame interval; values are clamped to the animation */
+    public void setRange(int start, int end) {
+        int lo = Math.min(start, end);
+        int hi = Math.max(start, end);
+        lo = Math.max(0, lo);
+        hi = Math.min(this.getFrameMax(), hi);
+        if (hi < lo) {
+            this.clearRange();
+            return;
+        }
+        if (this.rangeStart != lo || this.rangeEnd != hi) {
+            this.rangeStart = lo;
+            this.rangeEnd = hi;
+            this.repaint();
+        }
+    }
+
+    public void clearRange() {
+        if (this.rangeStart != -1 || this.rangeEnd != -1) {
+            this.rangeStart = -1;
+            this.rangeEnd = -1;
+            this.repaint();
+        }
+    }
+
+    /* ------------------------------------------------------------------ geometry */
 
     private int plotLeft() {
         return LABEL_W + PAD;
@@ -433,6 +573,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         return this.effectiveLen();
     }
 
+    /** restores a previously captured zoom/pan; clamps to the current length like zoomBy/fit */
     public void setView(double start, double len) {
         int total = Math.max(1, this.len);
         this.viewLen = Math.max(8.0, Math.min((double)total, len <= 0.0 ? total : len));
@@ -455,6 +596,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         return (int)Math.round(this.plotLeft() + frac * this.plotWidth());
     }
 
+    /** legacy mapping helper used by TimelineCheck and old callers */
     public int frameAt(int x, int width) {
         if (width <= 0)
             return 0;
@@ -483,6 +625,8 @@ public class AnimTimeline extends JComponent implements Scrollable {
         return pi >= 0 && pi < this.laneParts.length ? this.laneParts[pi] : null;
     }
 
+    /* ------------------------------------------------------------------ selection helpers */
+
     private void pruneSelection() {
         ArrayList<Long> dead = new ArrayList<Long>();
         for (Long k : this.selected) {
@@ -499,6 +643,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         if (!this.selected.isEmpty()) {
             this.selected.clear();
             this.repaint();
+            this.notifySelectionChanged();
         }
     }
 
@@ -513,6 +658,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
                     this.selected.add(keyOf(pi, r));
         }
         this.repaint();
+        this.notifySelectionChanged();
     }
 
     public void selectLane(int pi, boolean add) {
@@ -526,8 +672,10 @@ public class AnimTimeline extends JComponent implements Scrollable {
             if (p.moves[r] != null)
                 this.selected.add(keyOf(pi, r));
         this.repaint();
+        this.notifySelectionChanged();
     }
 
+    /** test/tool helper: select a single keyframe */
     public void selectKey(int partIndex, int row) {
         Part p = this.partAt(partIndex);
         if (p == null || row < 0 || row >= p.n)
@@ -535,8 +683,10 @@ public class AnimTimeline extends JComponent implements Scrollable {
         this.selected.clear();
         this.selected.add(keyOf(partIndex, row));
         this.repaint();
+        this.notifySelectionChanged();
     }
 
+    /** test/tool helper: select several keyframes of one part */
     public void selectKeys(int partIndex, int... rows) {
         Part p = this.partAt(partIndex);
         if (p == null || rows == null)
@@ -546,6 +696,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
             if (row >= 0 && row < p.n)
                 this.selected.add(keyOf(partIndex, row));
         this.repaint();
+        this.notifySelectionChanged();
     }
 
     private int selectedPartForPaste() {
@@ -558,6 +709,8 @@ public class AnimTimeline extends JComponent implements Scrollable {
         }
         return this.laneParts.length > 0 ? 0 : -1;
     }
+
+    /* ------------------------------------------------------------------ editing operations */
 
     private void commit(String name) {
         if (this.ma != null)
@@ -617,6 +770,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         return Math.max(lo, Math.min(hi, requested));
     }
 
+    /** retimes the selected keyframes by delta frames; one undo entry; selection follows the keys */
     public int retimeSelected(int requestedDelta) {
         if (this.ma == null || this.selected.isEmpty())
             return 0;
@@ -643,7 +797,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
             moved.put(en.getKey(), effs);
         }
         this.ma.validate();
-
+        /* follow the moved keys to their new row indices */
         LinkedHashSet<Long> next = new LinkedHashSet<Long>();
         for (Map.Entry<Integer, int[]> en : moved.entrySet()) {
             Part p = this.partAt(en.getKey());
@@ -661,6 +815,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         this.selected.clear();
         this.selected.addAll(next);
         this.commit("timeline retime " + delta + "f");
+        this.notifySelectionChanged();
         this.status(deltaMessage(delta));
         return delta;
     }
@@ -692,6 +847,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         this.selected.clear();
         this.ma.validate();
         this.commit("timeline delete keys");
+        this.notifySelectionChanged();
         this.status("deleted " + sel.size() + " part(s)");
     }
 
@@ -713,6 +869,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         return n;
     }
 
+    /** copy all keys of the current part (whole lane) */
     public int copyCurrentLane() {
         if (this.ma == null)
             return 0;
@@ -727,6 +884,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         return 0;
     }
 
+    /** the part index when the current selection contains keys from exactly one lane, else -1 */
     private int singleSelectedPart() {
         Map<Integer, int[]> sel = this.selectedRowsByPart();
         if (sel.size() == 1)
@@ -753,10 +911,12 @@ public class AnimTimeline extends JComponent implements Scrollable {
         }
         this.selected.clear();
         this.commit("timeline paste keys");
+        this.notifySelectionChanged();
         this.status("pasted " + total + " key(s) at " + start + "f");
         return total;
     }
 
+    /** reverses the frame order of the selected keys (requires a clean selected range per part) */
     public boolean reverseSelected() {
         if (this.ma == null || this.selected.isEmpty())
             return false;
@@ -784,7 +944,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
                 }
             }
         }
-
+        /* apply; collision between two selected keys cannot happen because frames are just reversed */
         for (Map.Entry<Integer, int[]> en : sel.entrySet()) {
             Part p = this.partAt(en.getKey());
             if (p == null)
@@ -812,15 +972,17 @@ public class AnimTimeline extends JComponent implements Scrollable {
         this.ma.validate();
         this.selected.clear();
         this.commit("timeline reverse keys");
+        this.notifySelectionChanged();
         this.status("time reversed");
         return true;
     }
 
+    /** scales the frame spacing of the selected keys around the earliest selected frame (percent) */
     public boolean scaleSelected(int percent) {
         if (this.ma == null || this.selected.isEmpty() || percent <= 0 || percent > 10000)
             return false;
         Map<Integer, int[]> sel = this.selectedRowsByPart();
-
+        /* validate every part first so a failure changes nothing */
         Map<Integer, int[]> newFrames = new LinkedHashMap<Integer, int[]>();
         for (Map.Entry<Integer, int[]> en : sel.entrySet()) {
             Part p = this.partAt(en.getKey());
@@ -870,10 +1032,35 @@ public class AnimTimeline extends JComponent implements Scrollable {
         this.ma.validate();
         this.selected.clear();
         this.commit("timeline scale keys " + percent + "%");
+        this.notifySelectionChanged();
         this.status("time scaled to " + percent + "%");
         return true;
     }
 
+    /*
+     * fork: stretches only the selected time range by factor (see AnimTimeTools.stretchRange).
+     * The keyframe selection is cleared because rows move; the range highlight follows the new
+     * interval. One undo entry is recorded through commit().
+     */
+    public AnimTimeTools.RangeResult stretchRange(int start, int end, double factor) {
+        if (this.ma == null)
+            return AnimTimeTools.stretchRange(null, start, end, factor);
+        AnimTimeTools.RangeResult res = AnimTimeTools.stretchRange(this.ma, start, end, factor);
+        if (!res.ok())
+            return res;
+        this.selected.clear();
+        this.len = Math.max(1, this.ma.max + 1);
+        if (this.hasRange()) {
+            this.rangeStart = res.newStart;
+            this.rangeEnd = Math.min(this.getFrameMax(), res.newEnd);
+        }
+        this.commit("timeline range stretch " + start + "-" + end + " x" + factor);
+        this.notifySelectionChanged();
+        this.repaint();
+        return res;
+    }
+
+    /** sets easing type / parameter for every selected keyframe */
     public int setSelectedEasing(int ease, int param) {
         if (this.ma == null || this.selected.isEmpty())
             return 0;
@@ -897,6 +1084,8 @@ public class AnimTimeline extends JComponent implements Scrollable {
         }
         return n;
     }
+
+    /* ------------------------------------------------------------------ mouse */
 
     private Long hitKey(int x, int y) {
         int pi = this.laneAtY(y);
@@ -924,9 +1113,16 @@ public class AnimTimeline extends JComponent implements Scrollable {
     private void press(MouseEvent e) {
         this.requestFocusInWindow();
         if (this.ma == null) {
-
+            /* legacy behaviour: click/drag seeks */
             this.scrubbing = true;
             this.emitSeek(this.frameAtX(e.getX()));
+            return;
+        }
+        if (e.getY() < RULER_H && e.getX() >= LABEL_W && e.isShiftDown()) {
+            this.rangeDragging = true;
+            this.rangeMoved = false;
+            int cur = (int)Math.round(this.frameAtX(e.getX()));
+            this.rangeAnchor = Math.max(0, Math.min(this.getFrameMax(), cur));
             return;
         }
         if (e.getX() < LABEL_W) {
@@ -939,23 +1135,30 @@ public class AnimTimeline extends JComponent implements Scrollable {
         }
         int pi = this.laneAtY(e.getY());
         if (pi < 0 || e.getY() < RULER_H) {
+            boolean had = !this.selected.isEmpty();
             this.selected.clear();
             this.scrubbing = true;
             this.emitSeek(this.frameAtX(e.getX()));
+            if (had)
+                this.notifySelectionChanged();
             return;
         }
         Long hit = this.hitKey(e.getX(), e.getY());
         if (hit != null) {
             long k = hit.longValue();
             boolean mod = e.isShiftDown() || e.isControlDown() || e.isMetaDown();
+            boolean selChanged = false;
             if (mod) {
-                if (this.selected.contains(k))
+                if (this.selected.contains(k)) {
                     this.selected.remove(k);
-                else
+                } else {
                     this.selected.add(k);
+                }
+                selChanged = true;
             } else if (!this.selected.contains(k)) {
                 this.selected.clear();
                 this.selected.add(k);
+                selChanged = true;
             }
             this.dragging = true;
             this.dragMoved = false;
@@ -969,9 +1172,15 @@ public class AnimTimeline extends JComponent implements Scrollable {
             this.lastKeyPart = pi;
             this.status("selected " + this.selected.size() + " key(s)");
             this.repaint();
+            if (selChanged)
+                this.notifySelectionChanged();
         } else {
-            if (!e.isShiftDown() && !e.isControlDown())
+            if (!e.isShiftDown() && !e.isControlDown()) {
+                boolean had = !this.selected.isEmpty();
                 this.selected.clear();
+                if (had)
+                    this.notifySelectionChanged();
+            }
             this.scrubbing = true;
             this.emitSeek(this.frameAtX(e.getX()));
         }
@@ -991,6 +1200,18 @@ public class AnimTimeline extends JComponent implements Scrollable {
                 this.emitSeek(this.frameAtX(e.getX()));
             return;
         }
+        if (this.rangeDragging) {
+            int cur = (int)Math.round(this.frameAtX(e.getX()));
+            cur = Math.max(0, Math.min(this.getFrameMax(), cur));
+            if (cur != this.rangeAnchor)
+                this.rangeMoved = true;
+            if (this.rangeMoved) {
+                this.setRange(this.rangeAnchor, cur);
+                this.status("range " + this.rangeStart + "\u2013" + this.rangeEnd + "f");
+                this.repaint();
+            }
+            return;
+        }
         if (this.dragging) {
             if (Math.abs(e.getX() - this.dragStartX) > 3.0)
                 this.dragMoved = true;
@@ -1008,6 +1229,22 @@ public class AnimTimeline extends JComponent implements Scrollable {
     }
 
     private void release(MouseEvent e) {
+        if (this.rangeDragging) {
+            this.rangeDragging = false;
+            int cur = (int)Math.round(this.frameAtX(e.getX()));
+            cur = Math.max(0, Math.min(this.getFrameMax(), cur));
+            boolean moved = this.rangeMoved || cur != this.rangeAnchor;
+            this.rangeMoved = false;
+            if (moved) {
+                this.setRange(this.rangeAnchor, cur);
+                this.status("range " + this.rangeStart + "\u2013" + this.rangeEnd + "f");
+                this.notifyRangeChanged();
+            } else {
+                this.emitSeek(this.rangeAnchor);
+            }
+            this.repaint();
+            return;
+        }
         if (this.scrubbing) {
             this.scrubbing = false;
             this.emitSeek(this.frameAtX(e.getX()));
@@ -1049,6 +1286,8 @@ public class AnimTimeline extends JComponent implements Scrollable {
         }
     }
 
+    /* ------------------------------------------------------------------ painting */
+
     @Override
     public Dimension getPreferredSize() {
         if (this.ma != null) {
@@ -1082,6 +1321,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         return false;
     }
 
+    /** legacy render helper (also used by the regression test) */
     public java.awt.image.BufferedImage render(int w, int h) {
         java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(Math.max(1, w), Math.max(1, h),
                 java.awt.image.BufferedImage.TYPE_INT_RGB);
@@ -1162,7 +1402,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         int x0 = this.plotLeft();
         int pw = this.plotWidth();
         int lanes = this.laneParts.length;
-
+        /* ruler */
         g.setColor(new Color(20, 22, 30));
         g.fillRect(0, 0, w, RULER_H);
         g.setColor(GRID);
@@ -1185,7 +1425,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
             String s = String.valueOf((int)Math.round(f));
             g.drawString(s, x + 2, 16);
         }
-
+        /* lanes */
         for (int i = 0; i < lanes; ++i) {
             int y = RULER_H + i * LANE_H;
             if (y > h)
@@ -1237,7 +1477,29 @@ public class AnimTimeline extends JComponent implements Scrollable {
             g.setColor(TEXT_DIM);
             g.drawString("no parts", x0 + 4, RULER_H + 16);
         }
-
+        /* selected time range (Shift+drag the ruler or typed in the toolbar) */
+        if (this.hasRange()) {
+            int bottom = Math.min(h, RULER_H + Math.max(1, lanes) * LANE_H);
+            int ra = this.xAtFrame(this.rangeStart);
+            int rb = this.xAtFrame(this.rangeEnd);
+            if (ra > rb) {
+                int tmp = ra;
+                ra = rb;
+                rb = tmp;
+            }
+            int fillA = Math.max(x0, ra);
+            int fillB = Math.min(x0 + pw, rb);
+            if (fillB > fillA) {
+                g.setColor(RANGE_FILL);
+                g.fillRect(fillA, 0, fillB - fillA, bottom);
+            }
+            g.setColor(RANGE_EDGE);
+            if (ra >= x0 - 1 && ra <= x0 + pw + 1)
+                g.drawLine(ra, 0, ra, bottom);
+            if (rb >= x0 - 1 && rb <= x0 + pw + 1)
+                g.drawLine(rb, 0, rb, bottom);
+        }
+        /* playhead */
         int px = this.xAtFrame(this.time);
         if (px >= x0 - 1 && px <= x0 + pw + 1) {
             g.setColor(PLAY);

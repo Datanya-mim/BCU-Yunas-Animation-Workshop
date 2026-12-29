@@ -24,6 +24,8 @@ import common.util.anim.MaAnim;
 import common.util.anim.MaModel;
 import common.util.anim.Part;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,8 +33,137 @@ import java.util.Map;
 public final class AnimTimeTools {
     /** Hard cap for an interactive unroll; much larger than any shipped animation. */
     public static final int MAX_UNROLL_FRAMES = 100000;
+    /** Hard cap for an interactive range stretch. */
+    public static final int MAX_RANGE_FRAMES = 1000000;
+    /** Largest multiplier accepted by the range toolbar (extend xN or shorten 1/N). */
+    public static final double MAX_RANGE_FACTOR = 1000.0;
 
     private AnimTimeTools() {
+    }
+
+    /**
+     * Outcome of {@link #stretchRange(MaAnim, int, int, double)}. Frames are effective
+     * frames (moves[r][0] - Part.off), the same coordinates the timeline draws.
+     */
+    public static final class RangeResult {
+        public static final int OK = 1;
+        public static final int NO_CHANGE = 0;
+        public static final int BAD_INPUT = -1;
+        public static final int OVERLAP = -2;
+
+        public final int status;
+        public final int start;
+        public final int end;
+        public final int newStart;
+        public final int newEnd;
+        public final int changedParts;
+        public final double factor;
+
+        private RangeResult(int status, int start, int end, int newStart, int newEnd, int changedParts,
+                double factor) {
+            this.status = status;
+            this.start = start;
+            this.end = end;
+            this.newStart = newStart;
+            this.newEnd = newEnd;
+            this.changedParts = changedParts;
+            this.factor = factor;
+        }
+
+        public boolean ok() {
+            return this.status == OK;
+        }
+    }
+
+    /**
+     * Stretches only the effective time interval [start, end] by factor: factor &gt; 1 extends
+     * it, 0 &lt; factor &lt; 1 shortens it. Keys before start stay put; keys from start through
+     * end are remapped inside the new interval; keys after end move by the same duration
+     * delta. The interval always changes by at least one frame, so a tiny factor still has an
+     * effect on very short ranges. Values, easing, loop counts, part names and unrelated
+     * tracks are untouched. Rounding collisions inside the interval reject the whole edit
+     * (OVERLAP) before anything is modified; when no key moves, the data is left as is
+     * (NO_CHANGE). For loop tracks with an explicit repeat count the count is preserved, so
+     * their played length follows the changed cycle length.
+     */
+    public static RangeResult stretchRange(MaAnim ma, int start, int end, double factor) {
+        if (ma == null || ma.parts == null || Double.isNaN(factor) || Double.isInfinite(factor)
+                || factor <= 0.0 || factor == 1.0 || factor > MAX_RANGE_FACTOR
+                || factor < 1.0 / MAX_RANGE_FACTOR)
+            return new RangeResult(RangeResult.BAD_INPUT, start, end, start, end, 0, factor);
+        ma.validate();
+        if (ma.n <= 0 || start < 0 || end <= start || end > ma.max)
+            return new RangeResult(RangeResult.BAD_INPUT, start, end, start, end, 0, factor);
+        int plen = Math.min(ma.n, ma.parts.length);
+        boolean anyKeys = false;
+        for (int i = 0; i < plen; ++i) {
+            Part p = ma.parts[i];
+            if (p != null && p.moves != null && p.n > 0 && Math.min(p.n, p.moves.length) > 0) {
+                anyKeys = true;
+                break;
+            }
+        }
+        if (!anyKeys)
+            return new RangeResult(RangeResult.NO_CHANGE, start, end, start, end, 0, factor);
+        long dur = end - start;
+        long scaled = Math.round((double)dur * factor);
+        long nd = factor > 1.0 ? Math.max(dur + 1, scaled) : Math.min(dur - 1, Math.max(1L, scaled));
+        if (nd < 1 || nd > MAX_RANGE_FRAMES - start)
+            return new RangeResult(RangeResult.BAD_INPUT, start, end, start, end, 0, factor);
+        int newEnd = (int)(start + nd);
+        int[][] newFrames = new int[plen][];
+        int changed = 0;
+        for (int i = 0; i < plen; ++i) {
+            Part p = ma.parts[i];
+            if (p == null || p.moves == null || p.n <= 0)
+                continue;
+            int lim = Math.min(p.n, p.moves.length);
+            if (lim <= 0)
+                continue;
+            int[] nf = new int[lim];
+            HashSet<Integer> inside = new HashSet<Integer>();
+            boolean partChanged = false;
+            for (int r = 0; r < lim; ++r) {
+                int[] mv = p.moves[r];
+                if (mv == null || mv.length <= 0)
+                    return new RangeResult(RangeResult.BAD_INPUT, start, end, start, end, 0, factor);
+                int eff = mv[0] - p.off;
+                int ne;
+                if (eff < start) {
+                    ne = eff;
+                } else if (eff > end) {
+                    ne = eff + (newEnd - end);
+                } else {
+                    ne = start + (int)Math.round((double)(eff - start) * (double)nd / (double)dur);
+                    if (!inside.add(Integer.valueOf(ne)))
+                        return new RangeResult(RangeResult.OVERLAP, start, end, start, end, 0, factor);
+                }
+                if (ne > MAX_RANGE_FRAMES)
+                    return new RangeResult(RangeResult.BAD_INPUT, start, end, start, end, 0, factor);
+                if (ne != eff)
+                    partChanged = true;
+                nf[r] = ne;
+            }
+            if (partChanged) {
+                newFrames[i] = nf;
+                ++changed;
+            }
+        }
+        if (changed == 0)
+            return new RangeResult(RangeResult.NO_CHANGE, start, end, start, end, 0, factor);
+        for (int i = 0; i < plen; ++i) {
+            if (newFrames[i] == null)
+                continue;
+            Part p = ma.parts[i];
+            int[] nf = newFrames[i];
+            for (int r = 0; r < nf.length; ++r)
+                if (p.moves[r] != null)
+                    p.moves[r][0] = nf[r] + p.off;
+            Arrays.sort(p.moves, (a, b) -> Integer.compare(a[0], b[0]));
+            p.validate();
+        }
+        ma.validate();
+        return new RangeResult(RangeResult.OK, start, end, start, newEnd, changed, factor);
     }
 
     public static int reverse(MaAnim ma) {
