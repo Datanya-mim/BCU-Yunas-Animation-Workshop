@@ -2,6 +2,22 @@
 
 ## 1.0.0.0 (BCU 0-5-8-13)
 
+### R173 export dialog cleanup + optional all-states frame cap
+
+### English
+
+- **Export dialog**: removed the multi-paragraph help card that filled the window and pushed the right-hand preview, state/preset selectors, canvas size and character scale out of view. A **Usage guide** button now opens a short 4-paragraph popup on demand (wrapped at 600 px). The dialog stays 1320x700 (minimum 1180x620) and shows the preview and every control.
+- **All-states frame cap**: new **All states GIF ≤ 300 / 1200 frames** checkbox, off by default. When off, every state exports its full seamless cycle with no per-state or total cap; when on, each state is capped at 300 frames and the total at 1200 while every state keeps at least one frame.
+- Help text and tooltips shortened in all 10 languages; external pack language files updated. No animation, project or save-format changes; version remains 1.0.0.0.
+- Verification: YunaSmoke13 **61/61** (565-frame default vs 464-frame capped export, limit helper, compact dialog and 600 px help wrapping), YunaConfigPreserveCheck **PASS**, LoadAll **858/858**. JAR 3,308,266 bytes, SHA-256 `3C7B1B8C3A2DBD7BA55C3FC6CFECA06DD6FD78DFD6674D8F8C23748D271C5EF7`.
+
+### 繁體中文
+
+- **匯出對話框**：移除佔滿版面、把右側預覽與狀態／預設、畫布尺寸、角色縮放擠出畫面的多段說明卡。左下新增「使用說明」按鈕，按需開啟 4 段精簡說明（600 px 換行）；視窗維持 1320×700（最小 1180×620），預覽與所有控制項完整顯示。
+- **全部狀態幀數上限**：新增「全部狀態 GIF ≤ 300 / 1200 幀」核取方塊，預設關閉。關閉時每個狀態匯出完整無縫循環，不設每狀態或合計上限；開啟時每狀態最多 300 幀、合計最多 1200 幀，並保留所有狀態（至少 1 幀）。
+- 十語系說明與工具提示同步精簡，整合包語言檔一併更新；未改動動畫、專案或存檔格式，版本維持 1.0.0.0。
+- 驗證：YunaSmoke13 **61/61**（565 幀預設完整輸出／464 幀上限、上限 helper、對話框與 600 px 說明換行）、YunaConfigPreserveCheck **PASS**、LoadAll **858/858**。JAR 3,308,266 bytes，SHA-256 `3C7B1B8C3A2DBD7BA55C3FC6CFECA06DD6FD78DFD6674D8F8C23748D271C5EF7`。
+
 ### University animation system sync (R166/R167/R169/R171)
 
 ### English

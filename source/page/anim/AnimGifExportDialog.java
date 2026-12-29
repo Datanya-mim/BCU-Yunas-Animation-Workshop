@@ -1,4 +1,12 @@
-
+/*
+ * BCU University fork - PNG / GIF export dialog for the Animation Lab preview and the animation
+ * editors (copy-animation page, maanim editor, advanced animation editor).
+ *
+ * Offers one-click cycle presets for every state of the selected animation (e.g. WALK) plus a
+ * custom frame range / output frame count / FPS / transparent-or-white / low-size mode, and a
+ * single PNG frame (the start frame of the selected state) with the same transparent-or-white
+ * choice. All output goes to <BCU>/user/gif_exports so no file chooser is required.
+ */
 package page.anim;
 
 import common.util.anim.AnimU;
@@ -9,7 +17,6 @@ import java.awt.FlowLayout;
 import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
@@ -23,6 +30,7 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.ImageIcon;
 import javax.swing.SwingConstants;
@@ -39,7 +47,7 @@ public class AnimGifExportDialog extends JDialog {
 
     private final AnimationLabPage page;
     private final AnimCatalog.Entry entry;
-
+    /** generalized animation source (entry.anim for the lab, the editor AnimCE for editor pages) */
     private final AnimU<?> source;
     private final String titleText;
     private final Runnable onClose;
@@ -51,13 +59,15 @@ public class AnimGifExportDialog extends JDialog {
     private final JTextField endField = new JTextField("0", 5);
     private final JTextField countField = new JTextField("0", 5);
     private final JTextField fpsField = new JTextField("30", 5);
-
+    /* fork 1.4.9.7: custom canvas, auto-fit / manual character scale and export preview. */
     private final JTextField widthField = new JTextField("480", 5);
     private final JTextField heightField = new JTextField("360", 5);
     private final JCB autoFitCb = new JCB(0, "animlabgifautofit");
     private final JTextField scaleField = new JTextField("100", 5);
     private final JCB transparentCb = new JCB(0, "animlabgiftransparent");
     private final JCB lowCb = new JCB(0, "animlabgiflow");
+    /** R173: all-states frame caps are optional and off by default. */
+    private final JCB limitAllCb = new JCB();
     private final JLabel info = new JLabel(" ");
     private final JLabel status = new JLabel(" ");
     private final JLabel previewLabel = new JLabel("", SwingConstants.CENTER);
@@ -69,6 +79,7 @@ public class AnimGifExportDialog extends JDialog {
     private final JBTN pngBtn = new JBTN(0, "animlabgifexportpng");
     private final JBTN exportBtn = new JBTN(0, "animlabgifexportbtn");
     private final JBTN closeBtn = new JBTN(0, "animlabgifcancel");
+    private final JBTN helpBtn = new JBTN(0, "usage");
     private boolean updating;
 
     public AnimGifExportDialog(AnimationLabPage page, AnimCatalog.Entry entry, int initialType) {
@@ -76,6 +87,12 @@ public class AnimGifExportDialog extends JDialog {
                 initialType, null);
     }
 
+    /**
+     * Generic entry point for the copy-animation page and the animation editors. The title is used
+     * for the PNG/GIF file name; initialType selects the default state (e.g. the editor's current
+     * state, otherwise WALK/0). onClose runs when the dialog is closed so callers can clear their
+     * saved reference.
+     */
     public AnimGifExportDialog(java.awt.Component host, AnimU<?> anim, String title, int initialType,
             Runnable onClose) {
         this(host, null, anim, title, initialType, onClose);
@@ -108,7 +125,7 @@ public class AnimGifExportDialog extends JDialog {
         this.previewTimer.setRepeats(false);
         AnimGifExporter.clearExportBoundsCache();
         this.setSize(1320, 700);
-        this.setMinimumSize(new Dimension(1260, 680));
+        this.setMinimumSize(new Dimension(1180, 620));
         this.setLocationRelativeTo(host);
         this.addWindowListener(new WindowAdapter() {
             @Override
@@ -118,18 +135,6 @@ public class AnimGifExportDialog extends JDialog {
         });
         try {
             this.updatePreviewNow();
-        } catch (Throwable th) {
-        }
-
-        try {
-            Dimension pref = this.getPreferredSize();
-            if (pref != null && pref.height > 0) {
-                int adaptive = Math.max(700, Math.min(840, pref.height + 16));
-                if (adaptive != this.getHeight()) {
-                    this.setSize(1320, adaptive);
-                    this.setLocationRelativeTo(host);
-                }
-            }
         } catch (Throwable th) {
         }
     }
@@ -150,6 +155,23 @@ public class AnimGifExportDialog extends JDialog {
                 this.page.setGifDialog(null);
             } catch (Throwable th) {
             }
+        }
+    }
+
+    /** The full instructions are available on demand instead of taking over the export dialog. */
+    private void showHelp() {
+        try {
+            String[] ps = hintParagraphs(loc("animexporthint", "Export PNG / GIF"));
+            JLabel body = new JLabel(hintHtml(ps, 0, ps.length, 600));
+            body.setVerticalAlignment(SwingConstants.TOP);
+            body.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+            JScrollPane sp = new JScrollPane(body);
+            sp.setPreferredSize(new Dimension(680, 300));
+            sp.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+            sp.getVerticalScrollBar().setUnitIncrement(16);
+            JOptionPane.showMessageDialog(this, sp, loc("usage", "使用說明"),
+                    JOptionPane.INFORMATION_MESSAGE);
+        } catch (Throwable th) {
         }
     }
 
@@ -201,6 +223,11 @@ public class AnimGifExportDialog extends JDialog {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
+    /**
+     * i18n values store paragraphs as escaped newlines (a literal backslash + n) so properties
+     * files can hold multi-line help. Swing's replace("\\n", "&lt;br&gt;") missed those and showed
+     * "\\n" in the dialog. Normalise both real newlines and literal backslash-n, drop empty lines.
+     */
     private static String[] hintParagraphs(String text) {
         String norm = text == null ? "" : text.replace("\\n", "\n")
                 .replace("\r\n", "\n").replace('\r', '\n');
@@ -214,6 +241,7 @@ public class AnimGifExportDialog extends JDialog {
         return out.toArray(new String[0]);
     }
 
+    /** bold + coloured leading label (up to a colon) so each help paragraph is easy to scan. */
     private static String formatHintParagraph(String p) {
         int idx = p.indexOf('：');
         int ascii = p.indexOf(':');
@@ -229,6 +257,7 @@ public class AnimGifExportDialog extends JDialog {
         return htmlEscape(p);
     }
 
+    /** one help column: literal "\\n" paragraphs become real breaks with highlighted headings. */
     private static String hintHtml(String[] ps, int from, int to, int width) {
         StringBuilder b = new StringBuilder();
         for (int i = from; i < to && i < ps.length; ++i) {
@@ -236,8 +265,11 @@ public class AnimGifExportDialog extends JDialog {
                 b.append("<br><br>");
             b.append(formatHintParagraph(ps[i]));
         }
-        return "<html><body style='width:" + width + "px; color:#1f2933'>" + b
-                + "</body></html>";
+        // A fixed-width table wraps exactly at the requested width. Java 8's HTML body width
+        // came out ~30% wider and forced a horizontal scrollbar in the help popup.
+        return "<html><table width='" + width
+                + "' border='0' cellspacing='0' cellpadding='0'><tr><td style='color:#1f2933'>" + b
+                + "</td></tr></table></html>";
     }
 
     private static String hintTooltip(String text) {
@@ -248,60 +280,14 @@ public class AnimGifExportDialog extends JDialog {
                 b.append("<br><br>");
             b.append(formatHintParagraph(p));
         }
-        return "<html><body style='width:560px'>" + b + "</body></html>";
+        return "<html><table width='560' border='0' cellspacing='0' cellpadding='0'><tr><td>" + b
+                + "</td></tr></table></html>";
     }
 
     private void buildUi() {
         JPanel root = new JPanel(new BorderLayout(10, 10));
         root.setBorder(BorderFactory.createEmptyBorder(14, 16, 12, 16));
         this.getContentPane().add(root, BorderLayout.CENTER);
-
-        String hintText = loc("animexporthint",
-                "Export to user/gif_exports/. Transparent by default; uncheck 透明底 for a white background."
-                        + "\nGIF: choose a state preset (e.g. WALK · one cycle) for one seamless cycle, or set start/end "
-                        + "frames, output frame count (0 = all; smaller counts sample evenly), FPS and low size "
-                        + "(320x240 instead of 480x360, applies to PNG too)."
-                        + "\nSeamless cycle: when a state repeats a shorter loop (e.g. 223 frames with a 50-frame "
-                        + "period), one-cycle exports use only that period (50 frames) instead of the whole state, "
-                        + "so the GIF restarts without the visible jump/stutter at the loop seam; non-periodic "
-                        + "states keep all frames. Custom ranges are not trimmed."
-                        + "\nPNG: exports the start frame of the selected state as a single image (true "
-                        + "transparent alpha when 透明底 is checked, otherwise white)."
-         + "\nCanvas: set width / height (32..1920 px, applies to GIF and PNG). Auto-fit measures the "
-         + "whole state and scales + centres the character so it never clips (4% margin); turn it off "
-         + "to use the manual character scale (10..800%%, also centred). The preview on the right "
-         + "shows the exact export framing; a checkerboard means transparent background."
-         + "\nAll states: the ALL STATES GIF button exports every state in state-list order, one "
-         + "seamless cycle per state, combined into a single GIF; it uses the current canvas / FPS / "
-         + "transparent setting. Auto-fit measures and centres each state on its own (same as a "
-         + "one-cycle export); manual zoom uses the same percentage for every state.");
-        JPanel hintPanel = new JPanel(new BorderLayout());
-        hintPanel.setBackground(new Color(247, 249, 252));
-        hintPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(208, 216, 228), 1, true),
-                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
-        String[] hintPs = hintParagraphs(hintText);
-        if (hintPs.length >= 4) {
-
-            JPanel cols = new JPanel(new GridLayout(1, 2, 18, 0));
-            cols.setOpaque(false);
-            int split = Math.max(1, hintPs.length / 2);
-            JLabel left = new JLabel(hintHtml(hintPs, 0, split, 450));
-            JLabel right = new JLabel(hintHtml(hintPs, split, hintPs.length, 450));
-            left.setVerticalAlignment(SwingConstants.TOP);
-            right.setVerticalAlignment(SwingConstants.TOP);
-            left.setOpaque(false);
-            right.setOpaque(false);
-            cols.add(left);
-            cols.add(right);
-            hintPanel.add(cols, BorderLayout.CENTER);
-        } else {
-            JLabel hint = new JLabel(hintHtml(hintPs, 0, hintPs.length, 1120));
-            hint.setVerticalAlignment(SwingConstants.TOP);
-            hint.setOpaque(false);
-            hintPanel.add(hint, BorderLayout.CENTER);
-        }
-        root.add(hintPanel, BorderLayout.NORTH);
 
         JPanel form = new JPanel(new GridBagLayout());
         GridBagConstraints c = new GridBagConstraints();
@@ -377,6 +363,12 @@ public class AnimGifExportDialog extends JDialog {
         this.transparentCb.setSelected(true);
         opts.add(this.transparentCb);
         opts.add(this.lowCb);
+        this.limitAllCb.setSelected(false);
+        this.limitAllCb.setText(loc("animlabgifallstates", "All states GIF") + " ≤ "
+                + AnimGifExporter.MAX_FRAMES + " / " + AnimGifExporter.MAX_ALL_STATES_FRAMES
+                + " " + loc("animlabgifframesunit", "frames"));
+        this.limitAllCb.setToolTipText(loc("animlabgifalltip", "All states GIF options"));
+        opts.add(this.limitAllCb);
         form.add(opts, c);
         c.gridwidth = 1;
         ++row;
@@ -430,13 +422,15 @@ public class AnimGifExportDialog extends JDialog {
         c.weightx = 1;
         this.status.setVerticalAlignment(JLabel.TOP);
         form.add(this.status, c);
-
+        // keep the form rows at the top of the centre area; otherwise GridBagLayout centres
+        // them vertically and a compact help block leaves a large awkward blank above them.
         JPanel formWrap = new JPanel(new BorderLayout());
         formWrap.setOpaque(false);
         formWrap.add(form, BorderLayout.NORTH);
         root.add(formWrap, BorderLayout.CENTER);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
+        buttons.add(this.helpBtn);
         buttons.add(this.quickBtn);
         buttons.add(this.allBtn);
         buttons.add(this.pngBtn);
@@ -463,9 +457,13 @@ public class AnimGifExportDialog extends JDialog {
         this.pngBtn.setText(loc("animlabgifexportpng", "匯出 PNG"));
         this.exportBtn.setText(loc("animlabgifexportbtn", "匯出 GIF"));
         this.closeBtn.setText(loc("animlabgifcancel", "取消"));
+        this.helpBtn.setText(loc("usage", "使用說明"));
+        this.helpBtn.setToolTipText(loc("usage", "使用說明"));
         this.quickBtn.setToolTipText(loc("animlabgifquicktip", "One-click: one seamless cycle of the selected state (detected period), transparent, 480x360, 30 fps"));
         this.allBtn.setToolTipText(loc("animlabgifalltip",
-                "按狀態清單順序，把每個動畫類型各取一個無縫循環，整合成單一 GIF；套用目前畫布、縮放、FPS 與透明底設定。自動縮放時每個狀態各自量測、置中（與單獨一週期匯出一致）；手動縮放則全部使用相同百分比。"));
+                "Export all states as one GIF (one seamless cycle per state). Optional frame cap: "
+                        + AnimGifExporter.MAX_FRAMES + " per state / "
+                        + AnimGifExporter.MAX_ALL_STATES_FRAMES + " total."));
         this.pngBtn.setToolTipText(loc("animlabgifexportpngtip",
                 "匯出所選狀態的『起始幀』為單張 PNG：勾選『透明底』＝真透明背景（alpha 0），取消＝白底；檔名 動畫_狀態_幀.png"));
         this.exportBtn.setToolTipText(hintTooltip(loc("animexporthint", "Export GIF")));
@@ -553,6 +551,7 @@ public class AnimGifExportDialog extends JDialog {
         this.pngBtn.setLnr(e -> this.exportPngFrame());
         this.exportBtn.setLnr(e -> this.exportCustom());
         this.closeBtn.setLnr(e -> this.dispose());
+        this.helpBtn.setLnr(e -> this.showHelp());
         this.widthField.setToolTipText(loc("animlabgifcanvastip",
                 "Canvas width and height in pixels (32..1920), applied to GIF and PNG. Checking low capacity sets "
                         + "320x240; uncheck it to use custom dimensions."));
@@ -589,6 +588,7 @@ public class AnimGifExportDialog extends JDialog {
         return n;
     }
 
+    /** seamless cycle length of a state (falls back to its full length). */
     private int cycleLengthOf(int stateIndex) {
         int len = this.lengthOf(stateIndex);
         if (len <= 1)
@@ -675,6 +675,11 @@ public class AnimGifExportDialog extends JDialog {
         return AnimGifExporter.clampManualZoomPct(this.parse(this.scaleField, 100));
     }
 
+    /**
+     * Renders the exact current export framing into the preview panel: selected state's start
+     * frame, chosen canvas size, auto-fit / manual character scale and transparent / white
+     * background. In auto-fit mode the character-scale field shows the computed percentage.
+     */
     public void updatePreviewNow() {
         try {
             if (this.source == null || this.states.length == 0) {
@@ -789,6 +794,11 @@ public class AnimGifExportDialog extends JDialog {
         }
     }
 
+    /**
+     * Exports ALL states in state-list order into one GIF: one seamless cycle per state, shared
+     * all-state auto-fit plan, current canvas / manual zoom / FPS / transparent-or-white / low
+     * settings. Progress is shown in the status label.
+     */
     private void exportAllStates() {
         int si = this.stateCombo.getSelectedIndex();
         if (this.source == null || this.states.length == 0 || si < 0) {
@@ -805,6 +815,7 @@ public class AnimGifExportDialog extends JDialog {
         }
     }
 
+    /** test/direct hook for the all-states GIF export (same work as the 全部狀態 GIF button). */
     public AnimGifExporter.Result exportAllStatesNow() throws Exception {
         int si = this.stateCombo.getSelectedIndex();
         if (this.source == null || this.states.length == 0 || si < 0)
@@ -815,11 +826,12 @@ public class AnimGifExportDialog extends JDialog {
         boolean auto = this.autoFitSelected();
         int zoom = this.manualZoomPct();
         boolean transparent = this.transparentCb.isSelected();
+        boolean limitFrames = this.limitAllCb.isSelected();
         if (this.entry != null)
             return AnimGifExporter.exportAllStates(this.entry, transparent, fps, cw, ch, auto, zoom,
-                    pct -> this.allStatesProgress(pct));
+                    limitFrames, pct -> this.allStatesProgress(pct));
         return AnimGifExporter.exportAllStates(this.source, this.titleText, transparent, fps, cw, ch,
-                auto, zoom, pct -> this.allStatesProgress(pct));
+                auto, zoom, limitFrames, pct -> this.allStatesProgress(pct));
     }
 
     private void allStatesProgress(int pct) {
@@ -859,6 +871,7 @@ public class AnimGifExportDialog extends JDialog {
         }
     }
 
+    /** runs the PNG export for the current dialog fields (selected state + start frame, clamped) */
     public AnimGifExporter.Result exportPngNow() throws Exception {
         int si = this.stateCombo.getSelectedIndex();
         if (this.source == null || si < 0 || si >= this.states.length)
@@ -959,6 +972,7 @@ public class AnimGifExportDialog extends JDialog {
         return this.fpsField;
     }
 
+    /** test hook: the new PNG button of the dialog */
     public JBTN pngButtonForTest() {
         return this.pngBtn;
     }
@@ -987,6 +1001,15 @@ public class AnimGifExportDialog extends JDialog {
         return this.lowCb;
     }
 
+    public JCB limitAllCheckForTest() {
+        return this.limitAllCb;
+    }
+
+    public JBTN helpButtonForTest() {
+        return this.helpBtn;
+    }
+
+    /** fork 1.4.9.7 export canvas / auto-fit / preview hooks */
     public JTextField widthFieldForTest() {
         return this.widthField;
     }
