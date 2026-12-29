@@ -17,6 +17,7 @@ import java.awt.FlowLayout;
 import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
@@ -68,6 +69,10 @@ public class AnimGifExportDialog extends JDialog {
     private final JCB lowCb = new JCB(0, "animlabgiflow");
     /** R173: all-states frame caps are optional and off by default. */
     private final JCB limitAllCb = new JCB();
+    /** R174: optional attack states exported together by the one-click cycle button. */
+    private final List<JCB> multiAtkChecks = new ArrayList<JCB>();
+    private final List<Integer> multiAtkTypes = new ArrayList<Integer>();
+    private JPanel multiAtkPanel;
     private final JLabel info = new JLabel(" ");
     private final JLabel status = new JLabel(" ");
     private final JLabel previewLabel = new JLabel("", SwingConstants.CENTER);
@@ -284,6 +289,31 @@ public class AnimGifExportDialog extends JDialog {
                 + "</td></tr></table></html>";
     }
 
+    /** State indices of the primary attack plus extra attacks (ATK / ATK_2 .. ATK_10). */
+    private static int[] attackStateIndices(AnimU<?> anim, int stateCount) {
+        if (anim == null || stateCount <= 0)
+            return new int[0];
+        try {
+            anim.check();
+            anim.partial();
+            AnimU.UType[] types = anim.types();
+            if (types == null)
+                return new int[0];
+            int n = 0;
+            for (int i = 0; i < types.length && i < stateCount; ++i)
+                if (AnimU.isAtkType(types[i]))
+                    ++n;
+            int[] out = new int[n];
+            int at = 0;
+            for (int i = 0; i < types.length && i < stateCount; ++i)
+                if (AnimU.isAtkType(types[i]))
+                    out[at++] = i;
+            return out;
+        } catch (Throwable th) {
+            return new int[0];
+        }
+    }
+
     private void buildUi() {
         JPanel root = new JPanel(new BorderLayout(10, 10));
         root.setBorder(BorderFactory.createEmptyBorder(14, 16, 12, 16));
@@ -406,6 +436,43 @@ public class AnimGifExportDialog extends JDialog {
         this.scaleField.setEnabled(false);
         form.add(this.scaleField, c);
         ++row;
+
+        /* R174: when the animation has several attacks, optionally export a chosen subset with
+         * one click. No boxes checked keeps the original behaviour (current state only). */
+        int[] atkStates = attackStateIndices(this.source, this.states.length);
+        if (atkStates.length > 1) {
+            c.gridy = row;
+            c.gridx = 0;
+            c.gridwidth = 1;
+            c.weightx = 0;
+            form.add(this.label("animlabgifmultiattack", "Multi-attack"), c);
+            c.gridx = 1;
+            c.gridwidth = 3;
+            c.weightx = 1;
+            JPanel multi = new JPanel(new GridLayout(0, 1, 0, 2));
+            multi.setOpaque(false);
+            JPanel line = null;
+            for (int k = 0; k < atkStates.length; ++k) {
+                if (k % 5 == 0) {
+                    line = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+                    line.setOpaque(false);
+                    multi.add(line);
+                }
+                final int stateIndex = atkStates[k];
+                JCB cb = new JCB();
+                cb.setText(this.states[stateIndex]);
+                cb.setSelected(false);
+                cb.setToolTipText(loc("animlabgifmultiattacktip",
+                        "Check attacks to export with the one-click cycle button; none = current state"));
+                this.multiAtkChecks.add(cb);
+                this.multiAtkTypes.add(Integer.valueOf(stateIndex));
+                line.add(cb);
+            }
+            this.multiAtkPanel = multi;
+            form.add(multi, c);
+            c.gridwidth = 1;
+            ++row;
+        }
 
         c.gridy = row;
         c.gridx = 0;
@@ -771,27 +838,55 @@ public class AnimGifExportDialog extends JDialog {
     }
 
     private void exportPresetCycle() {
-        int si = this.stateCombo.getSelectedIndex();
-        if (this.source == null || si < 0 || si >= this.states.length) {
-            this.showError(new IllegalStateException(loc("animlabgifnoframe", "沒有可匯出的動畫")));
-            return;
-        }
         try {
-            this.status.setText(loc("animlabgifbusy", "匯出中…"));
-            this.status.paintImmediately(0, 0, this.status.getWidth(), this.status.getHeight());
-            int cw = this.canvasWidth();
-            int ch = this.canvasHeight();
-            boolean auto = this.autoFitSelected();
-            int zoom = this.manualZoomPct();
-            AnimGifExporter.Result r = this.entry != null
-                    ? AnimGifExporter.exportCycle(this.entry, si, this.transparentCb.isSelected(),
-                            cw, ch, auto, zoom)
-                    : AnimGifExporter.exportCycle(this.source, this.titleText, si,
-                            this.transparentCb.isSelected(), cw, ch, auto, zoom);
-            this.showSuccess(r);
+            List<AnimGifExporter.Result> rs = this.exportQuickCycleNow();
+            if (rs.size() == 1)
+                this.showSuccess(rs.get(0));
+            else
+                this.showMultiSuccess(rs);
         } catch (Throwable th) {
             this.showError(th);
         }
+    }
+
+    /**
+     * Runs the one-click cycle export for the current dialog fields. With no multi-attack box
+     * checked this exports the selected state only (the original behaviour). If one or more attack
+     * states are checked, exactly those attacks are exported, one seamless-cycle GIF each.
+     */
+    public List<AnimGifExporter.Result> exportQuickCycleNow() throws Exception {
+        if (this.source == null || this.states.length == 0)
+            throw new IllegalStateException(loc("animlabgifnoframe", "沒有可匯出的動畫"));
+        List<Integer> chosen = new ArrayList<Integer>();
+        for (int i = 0; i < this.multiAtkChecks.size() && i < this.multiAtkTypes.size(); ++i)
+            if (this.multiAtkChecks.get(i).isSelected())
+                chosen.add(this.multiAtkTypes.get(i));
+        int si = this.stateCombo.getSelectedIndex();
+        if (chosen.isEmpty()) {
+            if (si < 0 || si >= this.states.length)
+                throw new IllegalStateException(loc("animlabgifnoframe", "沒有可匯出的動畫"));
+            chosen.add(Integer.valueOf(si));
+        }
+        int cw = this.canvasWidth();
+        int ch = this.canvasHeight();
+        boolean auto = this.autoFitSelected();
+        int zoom = this.manualZoomPct();
+        boolean transparent = this.transparentCb.isSelected();
+        List<AnimGifExporter.Result> out = new ArrayList<AnimGifExporter.Result>();
+        for (int k = 0; k < chosen.size(); ++k) {
+            int state = chosen.get(k).intValue();
+            String busy = loc("animlabgifbusy", "匯出中…");
+            if (chosen.size() > 1)
+                busy += " (" + (k + 1) + "/" + chosen.size() + ")";
+            this.status.setText(busy);
+            this.status.paintImmediately(0, 0, this.status.getWidth(), this.status.getHeight());
+            AnimGifExporter.Result r = this.entry != null
+                    ? AnimGifExporter.exportCycle(this.entry, state, transparent, cw, ch, auto, zoom)
+                    : AnimGifExporter.exportCycle(this.source, this.titleText, state, transparent, cw, ch,
+                            auto, zoom);
+            out.add(r);
+        }
+        return out;
     }
 
     /**
@@ -922,6 +1017,16 @@ public class AnimGifExportDialog extends JDialog {
                 JOptionPane.INFORMATION_MESSAGE);
     }
 
+    private void showMultiSuccess(List<AnimGifExporter.Result> rs) {
+        StringBuilder msg = new StringBuilder(loc("animlabgifdone", "GIF 已匯出"))
+                .append(" (").append(rs.size()).append(")");
+        for (AnimGifExporter.Result r : rs)
+            msg.append("\n").append(r.file.getAbsolutePath());
+        this.status.setText("<html>" + htmlEscape(msg.toString()).replace("\n", "<br>") + "</html>");
+        JOptionPane.showMessageDialog(this, msg.toString(), loc("animlabgifdone", "GIF 已匯出"),
+                JOptionPane.INFORMATION_MESSAGE);
+    }
+
     private void showPngSuccess(AnimGifExporter.Result r) {
         String bg = this.transparentCb.isSelected()
                 ? loc("animlabgiftransparent", "透明底")
@@ -1007,6 +1112,19 @@ public class AnimGifExportDialog extends JDialog {
 
     public JBTN helpButtonForTest() {
         return this.helpBtn;
+    }
+
+    /** R174 test hooks: multi-attack checkboxes (empty when the animation has only one attack). */
+    public List<JCB> multiAttackChecksForTest() {
+        return this.multiAtkChecks;
+    }
+
+    public JPanel multiAttackPanelForTest() {
+        return this.multiAtkPanel;
+    }
+
+    public List<Integer> multiAttackStateIndicesForTest() {
+        return this.multiAtkTypes;
     }
 
     /** fork 1.4.9.7 export canvas / auto-fit / preview hooks */

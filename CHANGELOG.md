@@ -2,6 +2,22 @@
 
 ## 1.0.0.0 (BCU 0-5-8-13)
 
+### R174 optional multi-attack one-click export + JOGL entry fix on Java 9+
+
+### English
+
+- **One-click multi-attack GIFs**: when an animation has more than one attack (attack, attack 2 ... attack 10), the PNG/GIF export dialog now shows an optional **Multi-attack** row (all unchecked by default). With nothing checked, **One-click cycle GIF** exports only the current state. Check one or more attacks to export exactly those attacks, one seamless-cycle GIF each, using the current transparency, canvas and scale settings at 30 fps.
+- **JOGL on Java 9+**: JOGL's native canvases need module exports that a plain `-jar` launch does not pass on Windows, so Java 17 failed with `GLException: Unable to determine GraphicsConfiguration` when opening JOGL previews. The JAR now starts through `main.YunaMain`: Java 8 launches directly, while Java 9+ automatically relaunches the same JAR once with the required `--add-exports` flags. Tests/probes launched via classpath are not relaunched; `-Dbcu.noYunaJoglRelaunch` disables it.
+- Ten-language labels, tooltips and help updated (two new keys: `animlabgifmultiattack`, `animlabgifmultiattacktip`). No animation, project or save-format changes; version remains 1.0.0.0.
+- Verification: YunaSmoke13 **65/65** (multi-attack dialog/export with an 8-attack fixture; entry wrapper), YunaConfigPreserveCheck **PASS**, YunaJoglProbe **18/18**, LoadAll **859/859**. Java 17: without flags the Lab preview failed, with flags it passed, and the new JAR launched via `java -jar` automatically relaunched with the four `--add-exports` flags and opened the Yuna window; Java 8 launched directly without relaunch. JAR 3,314,362 bytes, SHA-256 `765AC5CA01686A693519E15227BEE77854D2D1D7676527B58B0CB1012AA5D897`.
+
+### 繁體中文
+
+- **一鍵多攻擊 GIF**：動畫有兩個以上攻擊（attack、attack 2…attack 10）時，匯出 PNG／GIF 對話框新增「多攻擊（可不選）」勾選列，預設全部不選。完全不選時，「一鍵一週期 GIF」只匯出目前狀態；勾選一或多個攻擊後，一鍵為每個所選攻擊各輸出一段完整無縫循環 GIF，沿用目前透明底、畫布與縮放設定，30 fps。
+- **Java 9+ 的 JOGL**：JOGL 原生畫布需要 `--add-exports`，單純 `-jar` 啟動不會傳入，Java 17 開 JOGL 預覽時會抛 `GLException: Unable to determine GraphicsConfiguration`。Yuna JAR 改用 `main.YunaMain` 入口：Java 8 直接啟動；Java 9+ 自動以相同 JAR 重啟一次並帶上所需 `--add-exports`。以 classpath 啟動的測試／探針不重啟；`-Dbcu.noYunaJoglRelaunch` 可停用。
+- 十語系標籤、工具提示與說明同步更新（新增 2 個 key：`animlabgifmultiattack`、`animlabgifmultiattacktip`）；未改動畫、專案或存檔格式；版本維持 1.0.0.0。
+- 驗證：YunaSmoke13 **65/65**（8 攻擊 fixture 的多攻擊 UI／匯出；入口 wrapper）、YunaConfigPreserveCheck **PASS**、YunaJoglProbe **18/18**、LoadAll **859/859**。Java 17：無參數時 Lab 預覽失敗，帶參數通過；新 JAR 以 `java -jar` 啟動會自動帶四個 `--add-exports` 重啟並開啟 Yuna 視窗；Java 8 直接啟動不重啟。JAR 3,314,362 bytes，SHA-256 `765AC5CA01686A693519E15227BEE77854D2D1D7676527B58B0CB1012AA5D897`。
+
 ### R173 export dialog cleanup + optional all-states frame cap
 
 ### English
