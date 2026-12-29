@@ -66,6 +66,7 @@ implements AbEditPage {
     private final JBTN addl = new JBTN(0, "addl");
     private final JBTN reml = new JBTN(0, "reml");
     private final JBTN rema = new JBTN(0, "rema");
+    private final JBTN copyBranch = new JBTN(0, "copybranch");
     private final JBTN sort = new JBTN(0, "sort");
     private final JBTN camres = new JBTN(0, "rescam");
     private final JBTN zomres = new JBTN(0, "reszom");
@@ -452,6 +453,7 @@ implements AbEditPage {
         MaModelEditPage.set(this.addl, x, y, 350, 550, 200, 50);
         MaModelEditPage.set(this.reml, x, y, 550, 550, 200, 50);
         MaModelEditPage.set(this.rema, x, y, 750, 550, 200, 50);
+        MaModelEditPage.set(this.copyBranch, x, y, 960, 550, 280, 50);
         MaModelEditPage.set(this.sort, x, y, 1850, 550, 200, 50);
         MaModelEditPage.set(this.revt, x, y, 2050, 550, 200, 50);
         SwingUtilities.invokeLater(() -> this.jlt.setUI(new TreeNodeExpander(this.jlt)));
@@ -556,6 +558,7 @@ implements AbEditPage {
         this.addl.setLnr(x -> this.addLine());
         this.reml.setLnr(x -> this.removeLine());
         this.rema.setLnr(x -> this.removeTree());
+        this.copyBranch.setLnr(x -> this.copySelectedBranch());
     }
 
     private void addListeners$1() {
@@ -656,6 +659,7 @@ implements AbEditPage {
         AnimTip.set(this.jspu, "tip_list");
         AnimTip.set(this.jspp, "tip_sprite");
         AnimTip.set(this.jspmm, "tip_list");
+        AnimTip.set(this.copyBranch, "tip_copybranch");
         this.add(this.jspu);
         this.add(this.jspp);
         this.add(this.jspmm);
@@ -663,6 +667,7 @@ implements AbEditPage {
         this.add(this.addl);
         this.add(this.reml);
         this.add(this.rema);
+        this.add(this.copyBranch);
         this.add(this.jsptr);
         this.add(this.sort);
         this.add(this.sb);
@@ -672,9 +677,66 @@ implements AbEditPage {
         this.jtr.setExpandsSelectedPaths(true);
         this.reml.setForeground(Color.RED);
         this.rema.setForeground(Color.RED);
+        this.copyBranch.setEnabled(false);
         this.setA(null);
         this.addListeners$0();
         this.addListeners$1();
+    }
+
+    /**
+     * fork: duplicate the selected model part with all of its descendants and related animation
+     * tracks. {@code atEnd} appends the branch at the end of the part list; otherwise it is
+     * inserted right after the original branch. Returns the AnimCE.duplicateModelSubtree result.
+     */
+    public int[] duplicateSelectedBranch(boolean atEnd) {
+        if (this.mmet.anim == null || this.mmet.mm == null)
+            return null;
+        int[] rows = this.mmet.getSelectedRows();
+        if (rows.length != 1 || rows[0] <= 0 || rows[0] >= this.mmet.mm.n)
+            return null;
+        int oldN = this.mmet.mm.n;
+        int[] res = this.mmet.anim.duplicateModelSubtree(rows[0], atEnd);
+        if (res == null)
+            return null;
+        if (res[1] < oldN)
+            AnimPreview.insertShift(res[1], res[3]);
+        this.callBack(new int[]{res[0], res[0]});
+        /* AbJTable implements TableModel without listener events; repaint the whole table so
+           shifted rows and the added rows are drawn immediately after the index remap. */
+        this.mmet.revalidate();
+        this.mmet.repaint();
+        return res;
+    }
+
+    /** button entry: ask whether to insert after the original branch or append at the end */
+    private void copySelectedBranch() {
+        if (this.mmet.anim == null || this.mmet.mm == null)
+            return;
+        int[] rows = this.mmet.getSelectedRows();
+        if (rows.length != 1 || rows[0] <= 0 || rows[0] >= this.mmet.mm.n)
+            return;
+        String title = Page.get(0, "copybranch_title");
+        String message = Page.get(0, "copybranch_hint");
+        Object[] options = new Object[]{
+                Page.get(0, "copybranch_insert"),
+                Page.get(0, "copybranch_end"),
+                Page.get(0, "copybranch_cancel")};
+        int choice = javax.swing.JOptionPane.showOptionDialog(this, message, title,
+                javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.QUESTION_MESSAGE,
+                null, options, options[0]);
+        if (choice != 0 && choice != 1)
+            return;
+        final boolean atEnd = choice == 1;
+        this.change(0, o -> this.duplicateSelectedBranch(atEnd));
+    }
+
+    private void updateCopyBranch() {
+        boolean ok = false;
+        if (this.mmet.anim != null && this.mmet.mm != null) {
+            int[] rows = this.mmet.getSelectedRows();
+            ok = rows.length == 1 && rows[0] > 0 && rows[0] < this.mmet.mm.n;
+        }
+        this.copyBranch.setEnabled(ok);
     }
 
     private void removeLine() {
@@ -807,6 +869,7 @@ implements AbEditPage {
         this.addl.setEnabled(anim != null);
         this.sort.setEnabled(anim != null);
         this.revt.setEnabled(anim != null);
+        this.copyBranch.setEnabled(false);
         if (anim == null) {
             this.mmet.setMaModel(null);
             this.mb.setEntity(null);
@@ -837,6 +900,7 @@ implements AbEditPage {
         }
         this.reml.setEnabled(ind != -1);
         this.rema.setEnabled(ind != -1);
+        this.updateCopyBranch();
         if (ind < 0 || this.mmet.mm == null) {
             return;
         }
@@ -887,6 +951,7 @@ implements AbEditPage {
             }
             ++n2;
         }
+        this.updateCopyBranch();
     }
 
     public static final class UndoState {

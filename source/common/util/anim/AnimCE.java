@@ -489,6 +489,189 @@ extends AnimCI {
         ((AnimCI.AnimCIKeeper)this.loader).setUni(uni);
     }
 
+    /**
+     * fork: duplicate a model part together with every descendant part and every related MaAnim
+     * track in all animation states.
+     *
+     * The copy is inserted right after the original branch when {@code atEnd} is false, or at the
+     * end of the model when it is true. Existing part indices, parent indices and animation track
+     * targets are shifted; tracks pointing at a copied part are deep-cloned (parent property move
+     * values are remapped as well). Only the existing data fields are extended, so mamodel/maanim
+     * stay in the original format.
+     *
+     * @return {new root index, first copied index, last copied index, copied part count,
+     *         copied track count}, or null when the selected branch cannot be copied
+     */
+    public int[] duplicateModelSubtree(int root, boolean atEnd) {
+        MaModel mm = this.mamodel;
+        if (mm == null || mm.parts == null || mm.strs0 == null || mm.n <= 1 || root <= 0 || root >= mm.n)
+            return null;
+        int oldN = mm.n;
+        MaAnim[] anims = this.anims;
+        if (anims == null || oldN > mm.parts.length || oldN > mm.strs0.length)
+            return null;
+        /* collect root and all descendants, parent before child (iterative pre-order DFS) */
+        int[] order = new int[oldN];
+        int count = 0;
+        boolean[] seen = new boolean[oldN];
+        int[] stack = new int[oldN];
+        int sp = 0;
+        stack[sp++] = root;
+        seen[root] = true;
+        while (sp > 0) {
+            int cur = stack[--sp];
+            order[count++] = cur;
+            for (int i = oldN - 1; i >= 0; --i)
+                if (!seen[i] && mm.parts[i] != null && mm.parts[i].length > 0 && mm.parts[i][0] == cur) {
+                    seen[i] = true;
+                    stack[sp++] = i;
+                }
+        }
+        int last = order[0];
+        for (int i = 1; i < count; ++i)
+            if (order[i] > last)
+                last = order[i];
+        int ins = atEnd ? oldN : last + 1;
+        if (ins < 1 || ins > oldN)
+            return null;
+        int[] copyAt = new int[oldN];
+        Arrays.fill(copyAt, -1);
+        for (int pos = 0; pos < count; ++pos)
+            copyAt[order[pos]] = ins + pos;
+        int parent = mm.parts[root][0];
+        if (parent >= 0 && (parent >= oldN || parent == root || copyAt[parent] >= 0))
+            return null; /* invalid or cyclic parent for the copy */
+        int[] inds = new int[oldN];
+        for (int i = 0; i < oldN; ++i)
+            inds[i] = i < ins ? i : i + count;
+        int newN = oldN + count;
+        int[][] newParts = new int[newN][];
+        String[] newStrs = new String[newN];
+        for (int i = 0; i < oldN; ++i) {
+            newParts[inds[i]] = mm.parts[i];
+            newStrs[inds[i]] = mm.strs0[i];
+        }
+        for (int pos = 0; pos < count; ++pos) {
+            int old = order[pos];
+            int[] src = mm.parts[old];
+            if (src == null || src.length < 14)
+                return null;
+            int[] copy = (int[]) src.clone();
+            int p = src[0];
+            if (p < 0)
+                copy[0] = -1;
+            else if (pos == 0)
+                copy[0] = inds[p]; /* the root's parent is outside the copied branch */
+            else if (copyAt[p] >= 0)
+                copy[0] = copyAt[p];
+            else if (p < oldN)
+                copy[0] = inds[p];
+            else
+                copy[0] = -1;
+            newParts[ins + pos] = copy;
+            newStrs[ins + pos] = AnimCE.copiedPartName(mm.strs0[old]);
+        }
+        /* clone the related tracks before remapping the originals */
+        Part[][] addTracks = new Part[anims.length][];
+        int copiedTracks = 0;
+        for (int ai = 0; ai < anims.length; ++ai) {
+            MaAnim a = anims[ai];
+            if (a == null || a.parts == null)
+                continue;
+            Part[] add = null;
+            int added = 0;
+            for (Part track : a.parts) {
+                if (track == null || track.ints == null || track.ints.length < 2)
+                    continue;
+                int id = track.ints[0];
+                if (id < 0 || id >= oldN || copyAt[id] < 0)
+                    continue;
+                Part clone = track.clone();
+                clone.ints[0] = copyAt[id];
+                if (clone.ints[1] == 0)
+                    AnimCE.remapParentMoves(clone, copyAt, inds, oldN);
+                if (add == null)
+                    add = new Part[a.parts.length];
+                add[added++] = clone;
+            }
+            if (added > 0) {
+                addTracks[ai] = Arrays.copyOf(add, added);
+                copiedTracks += added;
+            }
+        }
+        /* commit: shift original parts and parents in place (original int[] identities stay valid) */
+        for (int i = 0; i < oldN; ++i) {
+            int[] p = newParts[inds[i]];
+            if (p != null && p.length > 0 && p[0] >= 0 && p[0] < oldN)
+                p[0] = inds[p[0]];
+        }
+        mm.parts = newParts;
+        mm.strs0 = newStrs;
+        mm.n = newN;
+        /* commit: remap every animation state and append its cloned tracks */
+        for (int ai = 0; ai < anims.length; ++ai) {
+            MaAnim a = anims[ai];
+            if (a == null || a.parts == null)
+                continue;
+            for (Part track : a.parts) {
+                if (track == null || track.ints == null || track.ints.length < 2)
+                    continue;
+                int id = track.ints[0];
+                if (id >= 0 && id < oldN) {
+                    track.ints[0] = inds[id];
+                    if (track.ints[1] == 0)
+                        AnimCE.remapParentMoves(track, null, inds, oldN);
+                }
+            }
+            if (addTracks[ai] != null) {
+                Part[] np = Arrays.copyOf(a.parts, a.parts.length + addTracks[ai].length);
+                System.arraycopy(addTracks[ai], 0, np, a.parts.length, addTracks[ai].length);
+                a.parts = np;
+                a.n = np.length;
+            }
+        }
+        this.unSave("mamodel duplicate branch");
+        return new int[]{ins, ins, ins + count - 1, count, copiedTracks};
+    }
+
+    /** parent (property 0) track move values are model part indices */
+    private static void remapParentMoves(Part track, int[] copyAt, int[] inds, int oldN) {
+        if (track == null || track.moves == null)
+            return;
+        for (int[] mv : track.moves) {
+            if (mv == null || mv.length < 2)
+                continue;
+            int v = mv[1];
+            if (v < 0 || v >= oldN)
+                continue;
+            if (copyAt != null && copyAt[v] >= 0)
+                mv[1] = copyAt[v];
+            else
+                mv[1] = inds[v];
+        }
+    }
+
+    /** same _copied naming rule as the model table paste, without its single-digit limit */
+    private static String copiedPartName(String name) {
+        if (name == null || name.isEmpty())
+            return "copied";
+        if (name.endsWith("_copied"))
+            return name + "0";
+        int mark = name.lastIndexOf("_copied");
+        if (mark >= 0) {
+            String tail = name.substring(mark + 7);
+            if (!tail.isEmpty()) {
+                boolean digits = true;
+                for (int i = 0; i < tail.length(); ++i)
+                    if (tail.charAt(i) < '0' || tail.charAt(i) > '9')
+                        digits = false;
+                if (digits)
+                    return name.substring(0, mark) + "_copied" + (CommonStatic.safeParseInt(tail) + 1);
+            }
+        }
+        return name + "_copied";
+    }
+
     public void unSave(String str) {
         this.saved = false;
         this.history(str);

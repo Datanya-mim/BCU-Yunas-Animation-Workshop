@@ -2,6 +2,21 @@
 
 ## 1.0.0.0 (BCU 0-5-8-13)
 
+### R170 model branch copy
+
+### English
+
+- Model editor: a new **Copy branch** button duplicates the selected part together with all of its child parts. Every related track in every animation state (including extra attack animations) is cloned, and original/copied part indices, parent links and parent-property keyframe values are remapped automatically.
+- A dialog offers **Insert here (after branch)** or **Copy to end**. The button is enabled only for one selected non-base part; the copied branch is selected afterwards and the change is undoable. Preview hide/solo/lock flags follow their original parts.
+- The seven new labels are translated in all 10 bundled languages. The mamodel / maanim format is unchanged.
+
+### 繁體中文
+
+- 模型編輯器新增「複製分支」按鈕：複製所選零件及其下所有子零件，並把所有動畫狀態（含額外攻擊動畫）中對應的相關軌道一併複製；原零件與複製零件的索引、父子關係及父屬性關鍵影格會自動重映射。
+- 對話框可選擇「直接插入（原分支之後）」或「複製到最後」。僅單選一個非基準零件時按鈕可用；複製完成後會選取新分支，且可撤銷。預覽的隱藏／單獨顯示／鎖定狀態會跟隨原零件。
+- 七個新標籤已翻譯為 10 種語系；mamodel／maanim 格式不變。
+- 驗證：YunaSmoke13 40/40、YunaConfigPreserveCheck PASS、LoadAll 854/854；未改動任何動畫或 pack 匯出格式。
+
 ### R164 animation tools update
 
 ### English

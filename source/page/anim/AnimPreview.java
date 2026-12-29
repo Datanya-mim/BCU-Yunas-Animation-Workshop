@@ -81,6 +81,30 @@ public final class AnimPreview {
         ent.previewSolo = SOLO.isEmpty() ? null : SOLO;
     }
 
+    /**
+     * fork: keep hide/solo/lock flags on the same model parts after a model edit inserts
+     * {@code count} new parts at index {@code from}. Newly created copies are not flagged.
+     */
+    public static synchronized void insertShift(int from, int count) {
+        if (from < 0 || count <= 0)
+            return;
+        AnimPreview.shift(HIDDEN, from, count);
+        AnimPreview.shift(SOLO, from, count);
+        AnimPreview.shift(LOCKED, from, count);
+    }
+
+    private static void shift(LinkedHashSet<Integer> ids, int from, int count) {
+        if (ids.isEmpty())
+            return;
+        LinkedHashSet<Integer> out = new LinkedHashSet<Integer>();
+        for (Integer id : ids) {
+            int v = id == null ? 0 : id.intValue();
+            out.add(Integer.valueOf(v >= from ? v + count : v));
+        }
+        ids.clear();
+        ids.addAll(out);
+    }
+
     public static synchronized void clear() {
         HIDDEN.clear();
         SOLO.clear();
