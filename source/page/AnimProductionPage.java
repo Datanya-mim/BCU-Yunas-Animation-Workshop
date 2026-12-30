@@ -48,6 +48,7 @@ public class AnimProductionPage extends Page {
     private final JCB onionkey = new JCB(0, "onionkey");
     private final JCB onionref = new JCB(0, "onionref");
     private final JCB animDragWrap = new JCB(0, "animdragwrap");
+    private final JCB animDragSnapNext = new JCB(0, "animdragsnapnext");
     private final JL debugSection = new JL(0, "animprod_debugsection");
     private final JCB animTimeCost = new JCB(0, "animtimecost");
     private final JLabel debugHint = new JLabel(Page.get(0, "animprod_debughint"));
@@ -92,6 +93,7 @@ public class AnimProductionPage extends Page {
         this.add(this.onionkey);
         this.add(this.onionref);
         this.add(this.animDragWrap);
+        this.add(this.animDragSnapNext);
         this.add(this.debugSection);
         this.add(this.animTimeCost);
         this.add(this.debugHint);
@@ -175,6 +177,11 @@ public class AnimProductionPage extends Page {
             if (this.syncing) return;
             CommonStatic.getConfig().animDragWrap = this.animDragWrap.isSelected();
         });
+        this.animDragSnapNext.setToolTipText(Page.get(0, "tip_animDragSnapNext"));
+        this.animDragSnapNext.addActionListener(a -> {
+            if (this.syncing) return;
+            CommonStatic.getConfig().animDragSnapNext = this.animDragSnapNext.isSelected();
+        });
         this.animTimeCost.addActionListener(a -> {
             if (this.syncing) return;
             CommonStatic.getConfig().animTimeCost = this.animTimeCost.isSelected();
@@ -233,6 +240,7 @@ public class AnimProductionPage extends Page {
             this.onionkey.setSelected(c.onionKeyframes);
             this.onionref.setSelected(c.onionRefMark);
             this.animDragWrap.setSelected(c.animDragWrap);
+            this.animDragSnapNext.setSelected(c.animDragSnapNext);
             this.animTimeCost.setSelected(c.animTimeCost);
         } finally {
             this.syncing = prev;
@@ -270,6 +278,7 @@ public class AnimProductionPage extends Page {
         this.onionkey.setEnabled(onionOn);
         this.onionref.setEnabled(onionOn);
         this.animDragWrap.setEnabled(onionOn);
+        this.animDragSnapNext.setEnabled(onionOn);
         this.onionSection.setEnabled(true);
     }
 
@@ -390,8 +399,9 @@ public class AnimProductionPage extends Page {
         Page.set(this.onionkey, x, y, 1290, 684, 470, 42);
         Page.set(this.onionref, x, y, 50, 750, 1000, 50);
         Page.set(this.animDragWrap, x, y, 1100, 750, 1150, 50);
-        Page.set(this.debugSection, x, y, 50, 820, 700, 34);
-        Page.set(this.animTimeCost, x, y, 50, 862, 1000, 50);
-        Page.set(this.debugHint, x, y, 50, 914, 2150, 34);
+        Page.set(this.animDragSnapNext, x, y, 50, 810, 2150, 50);
+        Page.set(this.debugSection, x, y, 50, 880, 700, 34);
+        Page.set(this.animTimeCost, x, y, 50, 922, 1000, 50);
+        Page.set(this.debugHint, x, y, 50, 974, 2150, 34);
     }
 }

@@ -2,6 +2,22 @@
 
 ## 1.0.0.0 (BCU 0-5-8-13)
 
+### R182 animation editor: full-cycle finite → -1, .5-frame snap setting, existing-key reveal
+
+### English
+
+- **Fix**: **Finite → -1** no longer folds clean cycles to differing short periods or flips one-shot tracks without padding. Every converted finite track treats its original portion as one complete loop and is padded/baked through the same animation end frame E (`ma.max`): normal tracks keep their keys/easing with an end pin at E; special tracks (`loop>1`, non-zero `off`, late first key, irregular keys) are baked from actual playback over 0..E. All converted tracks become `loop=-1` ending at E, so every part shares the same loop period and stays in sync from the second cycle onward. Selected row scope, headers/names, untouched tracks and already `-1` tracks are unchanged; undoable and idempotent.
+- **New setting**: right-drag on a fractional/half frame now snaps to the previous integer by default (337.5→337). The Animation Production page adds "Right-drag on half frames: snap to next integer frame (off = previous)" (`animDragSnapNext`, default off); on, 337.5→338. Integer frames are unchanged and loop wrapping is applied after snapping.
+- **Fix**: right-pressing an existing keyframe immediately reveals it in the right-hand keyframe table even without a value change; reveals also work when the part table was stale or the part row was scrolled off-screen. Both the Animation and Advanced editors are fixed.
+- Verification: real MMT-Fenrir idle (572 tracks, E=482) and attack (571 tracks, E=146) copies match before/after playback and all cycles are synchronised; YunaSmoke13 **70/70**, YunaR182Probe **23/23**, YunaConfigPreserveCheck **PASS**, LoadAll **864/864**. YunaJoglProbe remains blocked by this desktop's OpenGL configuration (the unmodified R177 JAR fails identically). JAR 3,338,590 bytes, SHA-256 `CD7417569BFF9C5FFB739734CF7D3CDF16C2DE832BC7238B929B2A881DE9B523`.
+
+### 繁體中文
+
+- **修正**：**「有限 → -1」**不再把乾淨循環收合成不同短週期，也不再只改 loop 而不補齊。每條被轉換的有限軌道都會把原本部分當作一個完整循環，自動補齊或烘焙到動畫結尾的同一影格 E（`ma.max`）：一般軌道保留原關鍵影格與 easing 並在 E 補上末端關鍵影格；特殊軌道（`loop>1`、非零 `off`、首幀不在 0、不規則關鍵影格）以實際播放取樣烘焙到 0..E。全部轉為 `loop=-1` 且止於 E，所有部件因此共用同一循環週期，第二輪起保持同步。選取列範圍、部件欄位／名稱、未選軌道與原本已 `-1` 的軌道不變；可撤銷、重複點擊為 no-op。
+- **新增設定**：右鍵拖曳在小數／半幀預設改取上一個整數幀（337.5→337）。「動畫製作」設定頁新增「右鍵拖曳半幀：取到下一個整數幀（關閉＝上一個）」（`animDragSnapNext`，預設關閉）；開啟後 337.5→338。整數幀不變，循環限制仍於吸附後套用。
+- **修正**：右鍵按下既有關鍵幀時，即使尚未改值也會立即在右側關鍵影格表選取並捲動到該列；亦修正部件表未同步、部件列捲出畫面等情況。動畫與進階編輯器同步修正。
+- 驗證：以目前 MMT-芬里爾 idle（572 軌、E=482）與 attack（571 軌、E=146）複本確認轉換前後播放一致且所有循環同步；YunaSmoke13 **70/70**、YunaR182Probe **23/23**、YunaConfigPreserveCheck **PASS**、LoadAll **864/864**。YunaJoglProbe 仍受此桌面 OpenGL 設定限制（未修改的 R177 同樣失敗）。JAR 3,338,590 bytes，SHA-256 `CD7417569BFF9C5FFB739734CF7D3CDF16C2DE832BC7238B929B2A881DE9B523`。
+
 ### R181 animation editor right-drag fix, target reveal and finite loop → -1
 
 ### English

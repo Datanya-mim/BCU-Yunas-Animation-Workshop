@@ -471,6 +471,8 @@ public class CommonStatic {
 
     public int animIconBgColor = 0xFFFFFF;
         public boolean animDragWrap = false;
+        /** R182: right-drag on a fractional frame snaps to the next integer frame (default previous). */
+        public boolean animDragSnapNext = false;
         public boolean animBackspaceDeleteRow = false;
         public boolean vanillaAnimSystem = false;
 

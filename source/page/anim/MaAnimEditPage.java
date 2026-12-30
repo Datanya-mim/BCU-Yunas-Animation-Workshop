@@ -341,7 +341,7 @@ implements AbEditPage {
         this.dragCode = code;
         this.dragStart = p;
         this.dragFrame = EditHead.dragKeyFrame(ent.ind(), ent.len(),
-                CommonStatic.getConfig().animDragWrap);
+                CommonStatic.getConfig().animDragWrap, CommonStatic.getConfig().animDragSnapNext);
         /*
          * Start from the raw keyframe value of this track, not from EPart.getValRaw: the latter
          * returns the final rendered value (base angle/position added, scale multiplied by the
@@ -354,6 +354,24 @@ implements AbEditPage {
         common.util.anim.MaModel mm = this.maet.anim == null ? null : this.maet.anim.mamodel;
         this.dragStartVal = AnimTimeTools.rawValueAt(this.maet.ma, part,
                 (float)this.dragFrame, mm);
+        /*
+         * R182: right-pressing an existing keyframe must reveal it immediately, even if the user
+         * never moves the mouse (no value change follows). setKeyValue also reveals on every path
+         * (including the unchanged-value early return) for drags that do reach it.
+         */
+        if (MaAnimEditPage.hasKeyAt(part, this.dragFrame))
+            this.revealTarget(part, this.dragFrame);
+    }
+
+    /** R182: true when this track already has a keyframe at the given effective frame. */
+    private static boolean hasKeyAt(Part part, int effFrame) {
+        if (part == null || part.moves == null)
+            return false;
+        int lim = Math.min(part.n, part.moves.length);
+        for (int r = 0; r < lim; ++r)
+            if (part.moves[r] != null && part.moves[r][0] - part.off == effFrame)
+                return true;
+        return false;
     }
 
     private void dragUpdate(MouseEvent e) {
@@ -423,6 +441,8 @@ implements AbEditPage {
         }
         if (idx >= 0) {
             if (part.moves[idx][1] == v) {
+                /* R182: an unchanged existing key still jumps the keyframe table to its row. */
+                this.revealTarget(part, frame);
                 return;
             }
             part.moves[idx][1] = v;
@@ -455,10 +475,17 @@ implements AbEditPage {
 
     /**
      * Right-drag inserts an intermediate keyframe or edits the keyframe at the current frame.
-     * The user asked the right-hand work area to jump to the target: select the edited part row
-     * and the keyframe row at the target frame (scrolling both tables) as soon as the key is
+     * The right-hand work area must jump to the target: select the edited part row and the
+     * keyframe row at the target frame (scrolling both tables) as soon as the key is pressed,
      * created or changed. This is also what makes the "Part frame" / keyframe table agree with
      * the preview while dragging.
+     *
+     * <p>R182: the dragged part is resolved in dragBegin from mpet.part, the part-row selection or
+     * the model tree, so mpet can be showing a different part (or none) when the user right-presses
+     * an existing key. The old code only called setC when the part-row selection differed, then
+     * bailed out on {@code mpet.part == null}, so the table never jumped in that fallback case.
+     * Rebuild mpet from the resolved part identity and always scroll the part row into view, even
+     * when it was already selected but scrolled off-screen.</p>
      */
     private void revealTarget(Part part, int effFrame) {
         if (part == null || this.maet.ma == null || this.maet.ma.parts == null)
@@ -471,17 +498,22 @@ implements AbEditPage {
                 break;
             }
         }
-        if (pi >= 0 && this.maet.getSelectedRow() != pi) {
+        if (pi < 0)
+            return;
+        boolean repair = this.mpet.part != part || this.mpet.ma != this.maet.ma
+                || this.mpet.anim != this.maet.anim || this.maet.getSelectedRow() != pi;
+        if (repair) {
             final int partRow = pi;
             this.change(0, x -> {
                 this.maet.setRowSelectionInterval(partRow, partRow);
                 this.maet.scrollRectToVisible(this.maet.getCellRect(partRow, 0, true));
                 this.setC(partRow);
             });
+        } else {
+            this.maet.scrollRectToVisible(this.maet.getCellRect(pi, 0, true));
         }
-        Part cur = this.mpet.part;
-        if (cur == null)
-            return;
+        /* Look the row up on the resolved dragged part itself (never on a possibly stale mpet.part). */
+        Part cur = part;
         int row = -1;
         int lim = Math.min(cur.n, cur.moves.length);
         for (int r = 0; r < lim; ++r) {

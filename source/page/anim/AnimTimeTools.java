@@ -14,10 +14,13 @@
  *                     keys are duplicated/unsorted are baked from the actual loop=-1 phase.
  *                     This fixes the HTML tool's wrong phase for negative first frames and
  *                     its loss of the extra Part header columns/names.
- * collapseLoopsToMinus1(): finite loop tracks (loop != -1) are converted to loop=-1. Tracks
- *                     whose keys are a clean repetition of one cycle (for example the result of
- *                     unrollLoopMinus1) are folded back to the first cycle so the played values
- *                     over the original duration stay identical.
+ * collapseLoopsToMinus1(): finite loop tracks (loop != -1) are converted to loop=-1 as full-
+ *                     length cycles ending at the current animation end frame E, so every
+ *                     converted part loops with the same period E and parts with different key
+ *                     counts stay in sync from the second cycle onward. Tracks that already cover
+ *                     0..E keep their keys (only loop changes); shorter loop=1 tracks get an end
+ *                     pin at E; everything that cannot be padded safely is baked to step keys
+ *                     over 0..E. Repeated cycles are never folded to a shorter period.
  * rawValueAt():      raw keyframe value of a track at an effective frame, using the same wrap,
  *                     repeat and interpolation rules as MaAnim.update/Part.update. Right-drag
  *                     editing must use this instead of EPart.getValRaw (which returns the final
@@ -342,14 +345,26 @@ public final class AnimTimeTools {
     }
 
     /**
-     * Opposite of {@link #unrollLoopMinus1}: converts finite-loop tracks (loop != -1) to
-     * loop=-1. When partRows is null/empty every finite track of the animation is converted;
-     * otherwise only the listed part rows. For loop=1 tracks whose keyframes are a clean
-     * repetition of one cycle (e.g. produced by unrollLoopMinus1) the repeated cycles are
-     * collapsed back to the first cycle; the played values over the original duration are
-     * verified to be identical before the shorter key list is accepted. Other tracks keep all
-     * keyframes and only their loop value changes. Extra header columns/names and all other
-     * tracks are untouched. Returns the number of converted tracks (0 when there is none).
+     * Converts finite-loop tracks (loop != -1) to loop=-1 as full-length cycles that all share
+     * the same period. When partRows is null/empty every finite track of the animation is
+     * converted; otherwise only the listed part rows. The common end frame E is the current
+     * animation length ({@code ma.max} after validate). Every converted track covers effective
+     * frames 0..E and ends with a key at E, so its loop=-1 period is E instead of its own
+     * possibly shorter or longer key span; parts with different key counts therefore stay in
+     * sync from the second cycle onward. Playback over 0..E-1 is kept identical to the original
+     * finite playback and repeated cycles are never folded or shortened.
+     * <p>
+     * Normal loop=1 or loop=0 tracks starting at effective 0 with off=0 and strictly increasing
+     * keys keep their keys/easing unchanged: tracks already ending at E only change loop, shorter
+     * ones get a terminal key at E holding the last value. (loop=0 and loop=1 behave identically
+     * in MaAnim.update for a finite track: no repeat, hold after the last key, same getMax.)
+     * Everything else (loop&gt;1, off!=0, first key after 0, negative loops other than -1,
+     * duplicate/unsorted keys, or a mod&gt;1 ease=3 tail that an appended key
+     * would change) is baked into step keys from effective 0 through E with off normalized to 0,
+     * sampled frame by frame from the original finite MaAnim.update/Part.update playback
+     * (rawValueAt's mapping and interpolation rules). Tracks already at loop=-1 and tracks
+     * outside the selected rows are untouched; header columns/names are preserved. Returns the
+     * number of converted tracks, so a second call on the converted tracks is a no-op.
      */
     public static int collapseLoopsToMinus1(MaAnim ma, int[] partRows, MaModel model) {
         if (ma == null || ma.parts == null || ma.n <= 0)
@@ -365,18 +380,16 @@ public final class AnimTimeTools {
                 if (r >= 0 && r < plen)
                     target[r] = true;
         }
+        final int end = ma.max;
         Part[] out = ma.parts.clone();
         int converted = 0;
         for (int i = 0; i < plen; ++i) {
             Part p = ma.parts[i];
             if (!target[i] || p == null || p.ints == null || p.ints.length < 3 || p.ints[2] == -1)
                 continue;
-            Part np = p.ints[2] == 1 ? collapseOneCycle(ma, p, model) : null;
-            if (np == null) {
-                np = p.clone();
-                np.ints[2] = -1;
-                np.validate();
-            }
+            Part np = toFullLengthLoop(p, end, model);
+            if (np == null)
+                continue;
             out[i] = np;
             ++converted;
         }
@@ -388,114 +401,191 @@ public final class AnimTimeTools {
         return converted;
     }
 
-    /** Tries to fold an unrolled loop=1 track back to one loop=-1 cycle; null when not clean. */
-    private static Part collapseOneCycle(MaAnim ma, Part p, MaModel model) {
+    /**
+     * Converts one finite track into a loop=-1 track covering effective frames 0..E whose last
+     * key sits at E. For loop=-1 Part.validate normalizes the first raw key to 0, so the played
+     * period (Part.max) is lastKey - firstKey; a key at effective 0 is therefore required, not
+     * just an end pin at E, or the track would loop with a shorter period than the animation.
+     */
+    private static Part toFullLengthLoop(Part p, int end, MaModel model) {
         int lim = p.moves == null ? 0 : Math.min(p.n, p.moves.length);
-        if (lim < 3 || p.moves[0] == null || p.moves[lim - 1] == null)
-            return null;
-        int firstEff = p.moves[0][0] - p.off;
-        int L = p.moves[lim - 1][0] - p.off;
-        if (firstEff != 0 || L <= 0)
-            return null;
-        for (int ci = 1; ci < lim - 1; ++ci) {
-            int[] seam = p.moves[ci];
-            if (seam == null)
-                continue;
-            int P = seam[0] - p.off;
-            if (P <= 0 || P >= L || !sameKey(p.moves[0], seam))
-                continue;
-            if (!cleanPeriodic(p, lim, P, L))
-                continue;
-            int[][] kept = new int[ci + 1][];
-            for (int j = 0; j <= ci; ++j) {
-                if (p.moves[j] == null)
-                    return null;
-                kept[j] = p.moves[j].clone();
-            }
-            Part cand = p.clone();
-            cand.moves = kept;
-            cand.n = kept.length;
-            cand.ints[2] = -1;
-            cand.validate();
-            /* The structural test above guarantees repeatable keys; sample the played values for
-             * the whole original duration (including a truncated final cycle) before trimming. */
-            boolean same = true;
-            for (int f = 0; f <= L; ++f) {
-                float before = rawValueAt(ma, p, f, model);
-                float after = rawValueAt(ma, cand, f, model);
-                if (Float.compare(before, after) != 0) {
-                    same = false;
-                    break;
-                }
-            }
-            if (same)
-                return cand;
+        if (lim <= 0) {
+            /* An empty finite track has no playback to pad; flipping its loop changes nothing. */
+            Part np = p.clone();
+            np.ints[2] = -1;
+            np.validate();
+            return np;
         }
-        return null;
+        int firstEff = p.moves[0] == null ? Integer.MIN_VALUE : p.moves[0][0] - p.off;
+        int lastEff = p.moves[lim - 1] == null ? Integer.MIN_VALUE : p.moves[lim - 1][0] - p.off;
+        /* loop=0 and loop=1 are both one-shot finite tracks here: MaAnim.update skips the repeat
+         * block for loop<=0 and maps frames identically to loop=1 within 0..E, holding after the
+         * last key. They can share the keep-keys/easing fast path. */
+        if ((p.ints[2] == 1 || p.ints[2] == 0) && p.off == 0 && firstEff == 0 && lim == p.n && lastEff <= end
+                && strictlyIncreasing(p, lim) && canPadTail(p, lim, end))
+            return padFiniteTrack(p, end);
+        return bakeFullCycle(p, end, model);
     }
 
-    /**
-     * Checks that all keys after the first cycle repeat the keys of the first cycle (the final
-     * key at L may be the truncated-cycle pin and is covered by the value sampling instead).
-     */
-    private static boolean cleanPeriodic(Part p, int lim, int P, int L) {
-        java.util.HashMap<Integer, int[]> first = new java.util.HashMap<Integer, int[]>();
-        for (int i = 1; i < lim; ++i) {
-            int[] mv = p.moves[i];
-            if (mv == null)
+    private static boolean strictlyIncreasing(Part p, int lim) {
+        int prev = Integer.MIN_VALUE;
+        for (int i = 0; i < lim; ++i) {
+            int[] m = p.moves[i];
+            if (m == null || m.length < 4 || m[0] <= prev)
                 return false;
-            int eff = mv[0] - p.off;
-            if (eff > 0 && eff < P)
-                first.put(Integer.valueOf(eff), mv);
-        }
-        /* every cycle boundary before the end must carry the first key (the loop seam) */
-        for (long base = P; base < L; base += P)
-            if (!hasKeyAt(p, lim, (int)base, p.moves[0]))
-                return false;
-        for (int i = 1; i < lim; ++i) {
-            int[] mv = p.moves[i];
-            int eff = mv[0] - p.off;
-            if (eff <= P)
-                continue;
-            int rem = eff % P;
-            int[] base = rem == 0 ? p.moves[0] : first.get(Integer.valueOf(rem));
-            boolean matches = base != null && sameKey(base, mv);
-            if (!matches && eff != L)
-                return false;
-        }
-        /* every first-cycle key must appear in each later full/partial cycle before the end */
-        for (java.util.Map.Entry<Integer, int[]> en : first.entrySet()) {
-            int rem = en.getKey().intValue();
-            for (long f = (long)P + rem; f < L; f += P)
-                if (!hasKeyAt(p, lim, (int)f, en.getValue()))
-                    return false;
+            prev = m[0];
         }
         return true;
     }
 
-    private static boolean hasKeyAt(Part p, int lim, int effFrame, int[] like) {
-        int raw = effFrame + p.off;
-        for (int i = 0; i < lim; ++i) {
-            int[] mv = p.moves[i];
-            if (mv != null && mv[0] == raw)
-                return sameKey(mv, like);
-        }
-        return false;
+    /**
+     * Whether appending keys at the end is invisible to frames before E. A last key with ease=3
+     * participates in Part.ease3's interpolation chain; adding a key extends that chain and
+     * changes earlier frames, so such tracks are baked instead. For mod 0/1 and the discrete
+     * flips 13/14 Part.update never calls ease3 and the last value is simply held.
+     */
+    private static boolean canPadTail(Part p, int lim, int end) {
+        int lastEff = p.moves[lim - 1][0] - p.off;
+        if (lastEff >= end)
+            return true;
+        int mod = p.ints[1];
+        int ease = p.moves[lim - 1][2];
+        return ease != 3 || mod <= 1 || mod == 13 || mod == 14;
     }
 
-    /** Two keyframes carry the same playback content (frame ignored). */
-    private static boolean sameKey(int[] a, int[] b) {
-        if (a == null || b == null || a == b)
-            return a == b;
-        if (a.length < 2 || b.length < 2 || a[1] != b[1])
-            return false;
-        int ea = a.length > 2 ? a[2] : 0;
-        int eb = b.length > 2 ? b[2] : 0;
-        if (ea != eb)
-            return false;
-        int pa = a.length > 3 ? a[3] : 0;
-        int pb = b.length > 3 ? b[3] : 0;
-        return pa == pb;
+    /**
+     * Fast path: keep every original key/ease and pin the cycle end at E. Tracks already ending
+     * at E only flip loop. mod=1 (part id) applies only on exact key frames, so its hold tail is
+     * filled with keys holding the last value (this keeps rawValueAt's hold identical as well).
+     */
+    private static Part padFiniteTrack(Part p, int end) {
+        int lim = p.n;
+        int lastEff = p.moves[lim - 1][0] - p.off;
+        Part np = p.clone();
+        np.off = 0;
+        if (lastEff < end) {
+            int value = p.moves[lim - 1][1];
+            if (p.ints[1] == 1) {
+                int add = end - lastEff;
+                int[][] moves = new int[lim + add][];
+                for (int i = 0; i < lim; ++i)
+                    moves[i] = np.moves[i];
+                for (int f = lastEff + 1; f <= end; ++f)
+                    moves[lim + (f - lastEff - 1)] = new int[]{f, value, 0, 0};
+                np.moves = moves;
+                np.n = moves.length;
+            } else {
+                int[][] moves = new int[lim + 1][];
+                for (int i = 0; i < lim; ++i)
+                    moves[i] = np.moves[i];
+                /* Between the old last key and E both endpoints hold the same value, so the old
+                 * last key's easing keeps the hold constant; the appended key is the end pin. */
+                moves[lim] = new int[]{end, value, 0, 0};
+                np.moves = moves;
+                np.n = moves.length;
+            }
+        }
+        np.ints[2] = -1;
+        np.validate();
+        return np;
+    }
+
+    /**
+     * Bake path: sample the original finite playback at effective frames 0..E, then emit step
+     * keys (ease=1, param=0) at every value change, a key at 0 (period start) and a key at E
+     * (period end). The sampler mirrors MaAnim.update (rotate=true) + Part.update, so loop&gt;1
+     * repeats, off!=0 phase and loop=0/negative-loop holds are reproduced exactly. mod=1 keeps
+     * its stateful hold because it only alters on key frames.
+     */
+    private static Part bakeFullCycle(Part p, int end, MaModel model) {
+        int loop = p.ints[2];
+        int mod = p.ints[1];
+        int smax = p.max;
+        int fir = p.fir;
+        int lmax = smax - fir;
+        long mf = (long) end + 1L;
+        int state = untouchedRawValue(p, model);
+        /* mod=1 (part id) only alters on exact key frames; rawValueAt reports the default in
+         * gaps and the last value after the final key. Mirror those key frames and the hold
+         * tail with explicit step keys so both Part.update and rawValueAt stay identical. */
+        int lastKeyEff = Integer.MAX_VALUE;
+        java.util.HashSet<Integer> keyFrames = null;
+        if (mod == 1 && p.moves != null) {
+            int lim = Math.min(p.n, p.moves.length);
+            keyFrames = new java.util.HashSet<Integer>();
+            for (int k = 0; k < lim; ++k) {
+                if (p.moves[k] == null)
+                    continue;
+                int ef = p.moves[k][0] - p.off;
+                if (ef >= 0 && ef <= end)
+                    keyFrames.add(Integer.valueOf(ef));
+            }
+            if (lim > 0 && p.moves[lim - 1] != null)
+                lastKeyEff = p.moves[lim - 1][0] - p.off;
+        }
+        List<int[]> keys = new ArrayList<int[]>();
+        int prev = 0;
+        boolean[] applied = new boolean[1];
+        for (int f = 0; f <= end; ++f) {
+            int ff = (int) (f % mf);
+            int frame = (int) (((long) ff + p.off) % mf);
+            boolean held = false;
+            if (loop > 0 && lmax != 0) {
+                long limit = (long) fir + (long) loop * lmax;
+                if (frame > limit) {
+                    state = lastValue(p, state);
+                    held = true;
+                } else if (frame > fir) {
+                    frame = frame < limit ? fir + (int) ((frame - fir) % lmax) : smax;
+                }
+            }
+            if (!held) {
+                applied[0] = false;
+                state = applyPartAtFrame(p, frame, state, applied);
+            }
+            if (f == 0 || state != prev || mod == 1 && (f > lastKeyEff || keyFrames.contains(Integer.valueOf(f)))) {
+                keys.add(new int[]{f, state, 1, 0});
+                prev = state;
+            }
+        }
+        if (keys.get(keys.size() - 1)[0] != end)
+            keys.add(new int[]{end, state, 1, 0});
+        Part np = p.clone();
+        np.off = 0;
+        np.moves = toArray(keys);
+        np.n = np.moves.length;
+        np.ints[2] = -1;
+        np.validate();
+        return np;
+    }
+
+    /**
+     * Raw value that leaves the part in its untouched default state before a track's first key
+     * applies. Absolute modifiers (parent/id/image/z) use the model part header; relative
+     * modifiers use the model global scale/opacity defaults like defaultRawValue. With no model
+     * this equals defaultRawValue, so rawValueAt comparisons stay consistent.
+     */
+    private static int untouchedRawValue(Part p, MaModel model) {
+        int mod = p.ints == null || p.ints.length < 2 ? 0 : p.ints[1];
+        if (model != null && model.parts != null && p.ints != null && p.ints.length > 0) {
+            int id = p.ints[0];
+            if (id >= 0 && id < model.parts.length && model.parts[id] != null) {
+                int[] a = model.parts[id];
+                switch (mod) {
+                    case 0:
+                        return a.length > 0 && a[0] >= 0 ? a[0] : 0;
+                    case 1:
+                        return a.length > 1 ? a[1] : 0;
+                    case 2:
+                        return a.length > 2 ? a[2] : 0;
+                    case 3:
+                        return a.length > 3 ? a[3] : 0;
+                    default:
+                        break;
+                }
+            }
+        }
+        return (int) defaultRawValue(mod, model);
     }
 
     /**

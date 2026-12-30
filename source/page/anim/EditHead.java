@@ -79,13 +79,23 @@ implements CommonStatic.EditLink {
         onionRefFrame = -1;
     }
 
-    public static int dragKeyFrame(float ind, int len, boolean wrap) {
-        int f = Math.round(ind);
+    /**
+     * R182: right-drag frame target. Fractional frames snap to the previous integer by default
+     * (337.5 -> 337); snapNext=true snaps to the next integer (337.5 -> 338). Integer frames are
+     * unchanged; loop wrapping is applied after snapping.
+     */
+    public static int dragKeyFrame(float ind, int len, boolean wrap, boolean snapNext) {
+        int f = snapNext ? (int)Math.ceil((double)ind) : (int)Math.floor((double)ind);
         if (wrap) {
             int loop = Math.max(1, len);
             f = ((f % loop) + loop) % loop;
         }
         return f;
+    }
+
+    /** Backward-compatible 3-argument overload: snaps to the previous integer frame (default). */
+    public static int dragKeyFrame(float ind, int len, boolean wrap) {
+        return EditHead.dragKeyFrame(ind, len, wrap, false);
     }
 
     public static int playSpeed = 2;
