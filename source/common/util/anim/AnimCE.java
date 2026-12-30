@@ -143,9 +143,12 @@ extends AnimCI {
 
     public void delete() {
         ImageLoadCache.invalidate(this.spriteFile());
+        this.unload();
         AnimCE.map().remove(this.id.id);
+        File dir = this.workspaceFolder();
+        if (!retireAnimationFolder(dir))
+            System.err.println("warning: could not remove animation folder: " + dir);
         AnimGroup.workspaceGroup.renewGroup();
-        new Source.SourceAnimSaver(this.id, this).delete(true);
     }
 
     /** R171: cached decoded sprite file for this workspace animation, if any. */
@@ -157,6 +160,105 @@ extends AnimCI {
                     + this.id.id + "/sprite.png");
         } catch (Throwable t) {
             return null;
+        }
+    }
+
+    /** the directory of this workspace animation */
+    private File workspaceFolder() {
+        if (this.id == null || this.id.pack == null || this.id.id == null)
+            return null;
+        try {
+            return CommonStatic.ctx.getWorkspaceFile("./" + this.id.pack + "/" + this.id.base + "/"
+                    + this.id.id);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
+     * R177: retire an old workspace animation folder without a spurious error dialog when Windows
+     * briefly keeps it busy. Move it under the pack's .trash folder first (so the old name leaves
+     * the animation list immediately), then delete the trash with retries/background cleanup.
+     * Falls back to an in-place retried delete if the folder cannot be moved.
+     */
+    private static boolean retireAnimationFolder(File dir) {
+        if (dir == null || !dir.exists())
+            return true;
+        File animRoot = dir.getParentFile();
+        File packRoot = animRoot == null ? null : animRoot.getParentFile();
+        File trashRoot = new File(packRoot != null ? packRoot : animRoot, ".trash");
+        for (int attempt = 0; attempt < 8; ++attempt) {
+            if (!dir.exists())
+                return true;
+            File trash = new File(trashRoot, "anim-" + Long.toHexString(System.nanoTime()));
+            try {
+                if (!trashRoot.exists())
+                    trashRoot.mkdirs();
+                java.nio.file.Files.move(dir.toPath(), trash.toPath());
+                cleanupTrashLater(trash);
+                return true;
+            } catch (Throwable t) {
+                sleepQuietly(80L);
+            }
+        }
+        if (deleteTreeQuietly(dir, 15, 80L)) {
+            if (trashRoot.isDirectory())
+                trashRoot.delete();
+            return true;
+        }
+        return !dir.exists();
+    }
+
+    private static void cleanupTrashLater(final File trash) {
+        final File parent = trash.getParentFile();
+        if (deleteTreeQuietly(trash, 2, 60L)) {
+            if (parent != null)
+                parent.delete();
+            return;
+        }
+        Thread th = new Thread(() -> {
+            for (int i = 0; i < 20 && trash.exists(); ++i) {
+                sleepQuietly(500L);
+                deleteTreeQuietly(trash, 1, 0L);
+            }
+            if (parent != null)
+                parent.delete();
+        }, "bcu-anim-trash");
+        th.setDaemon(true);
+        th.start();
+    }
+
+    private static boolean deleteTreeQuietly(File f, int attempts, long delayMs) {
+        if (f == null)
+            return true;
+        int tries = Math.max(1, attempts);
+        for (int i = 0; i < tries; ++i) {
+            if (!f.exists())
+                return true;
+            try {
+                if (f.isDirectory()) {
+                    File[] children = f.listFiles();
+                    if (children != null)
+                        for (File child : children)
+                            deleteTreeQuietly(child, 1, 0L);
+                }
+                if (f.delete() || !f.exists())
+                    return true;
+            } catch (Throwable t) {
+            }
+            if (i + 1 < tries)
+                sleepQuietly(delayMs);
+        }
+        return !f.exists();
+    }
+
+    private static void sleepQuietly(long ms) {
+        if (ms <= 0L)
+            return;
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -198,7 +300,6 @@ extends AnimCI {
     public void localize() {
         this.check();
         AnimCE.map().remove(this.id.id);
-        Source.SourceAnimSaver saver = new Source.SourceAnimSaver(this.id, this);
         for (PackData.UserPack pack : UserProfile.getUserPacks()) {
             if (!pack.editable) continue;
             ArrayList<Animable> list = new ArrayList<Animable>();
@@ -227,7 +328,10 @@ extends AnimCI {
             }
         }
         ImageLoadCache.invalidate(this.spriteFile());
-        saver.delete(true);
+        this.unload();
+        File dir = this.workspaceFolder();
+        if (!retireAnimationFolder(dir))
+            System.err.println("warning: could not remove animation folder: " + dir);
         AnimGroup.workspaceGroup.renewGroup();
     }
 
@@ -332,11 +436,18 @@ extends AnimCI {
         if (!newSaver.saveAllChecked()) {
             return;
         }
-        Source.SourceAnimSaver oldSaver = new Source.SourceAnimSaver(oldLocation, this);
-        oldSaver.delete(false);
+        /*
+         * R177: the new folder is already written, so the rename has succeeded. Windows can keep
+         * the old folder busy for a moment (a preview read, indexer, ...): deleting the directory
+         * may fail after its files were removed. Retire it out of the animation tree with retries
+         * instead of showing the old "failed to delete animation" popup for a completed rename.
+         */
+        ImageLoadCache.invalidate(oldSprite);
+        File oldDir = CommonStatic.ctx.getWorkspaceFile(oldLocation.getPath());
+        if (!retireAnimationFolder(oldDir))
+            System.err.println("warning: old animation folder could not be removed: " + oldDir);
         this.id.id = newLocation.id;
         File newSprite = this.spriteFile();
-        ImageLoadCache.invalidate(oldSprite);
         ImageLoadCache.invalidate(newSprite);
         if (this.id.pack.equals("_local")) {
             AnimCE.map().remove(oldId);

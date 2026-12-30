@@ -2,6 +2,20 @@
 
 ## 1.0.0.0 (BCU 0-5-8-13)
 
+### R177 robust animation rename/delete folder cleanup
+
+### English
+
+- **Fix**: renaming a workspace animation could show `failed to delete animation: _local/<old name>` even though the new folder had already been written and the rename had succeeded. On Windows the old folder can be momentarily busy (preview image reads, indexing); the old code deleted it with a noisy `SourceAnimSaver.delete`, which failed when only the empty directory itself was still locked. The rename now moves the old folder out of the animation tree into `_local/.trash` with retries and cleans it in the background; if it cannot be moved, it retries an in-place delete. The old name disappears immediately and no misleading error box is shown. The old sprite cache is invalidated before cleanup.
+- **Delete / localize** use the same quiet retirement path instead of the noisy delete helper, so they also survive a transient directory lock. Genuine cleanup failures are logged to stderr as a warning. No localization keys, animation data or save format changed; version remains 1.0.0.0.
+- Verification: YunaSmoke13 **70/70** (new folder-retirement check), YunaConfigPreserveCheck **PASS**, YunaJoglProbe **18/18**, LoadAll **864/864**. JAR 3,329,481 bytes, SHA-256 `B7CC19AE7769DEFEC124C1ADEFDAAF9BA2A495AC1BD8238C1590CE36F17E2BC2`.
+
+### 繁體中文
+
+- **修正**：重新命名 workspace 動畫時，即使新資料夾已寫入且改名成功，仍可能跳出 `failed to delete animation: _local/<舊名稱>`。Windows 上舊資料夾可能暫時被佔用（預覽讀圖、索引等），舊程式用會彈窗的 `SourceAnimSaver.delete` 刪除，只剩空目錄被鎖住時就失敗。現在改名會先以重試把舊資料夾移到動畫清單外的 `_local/.trash`，再於背景清理；若無法搬移，才重試原地刪除。舊名稱會立即消失，不再顯示誤導性錯誤框；清理前也會先讓舊 sprite 快取失效。
+- **刪除／localize** 也改用同一套安靜清理流程，不再使用會彈窗的刪除 helper，因此也能撐過暫時的目錄鎖定。真正清理失敗時只會在 stderr 記錄警告。未新增語言 key、未改動畫資料或存檔格式；版本維持 1.0.0.0。
+- 驗證：YunaSmoke13 **70/70**（新增資料夾清理檢查）、YunaConfigPreserveCheck **PASS**、YunaJoglProbe **18/18**、LoadAll **864/864**。JAR 3,329,481 bytes，SHA-256 `B7CC19AE7769DEFEC124C1ADEFDAAF9BA2A495AC1BD8238C1590CE36F17E2BC2`。
+
 ### R176 batch fields apply on Enter or button click after confirmation
 
 ### English
