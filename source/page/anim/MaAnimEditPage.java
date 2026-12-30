@@ -136,6 +136,7 @@ implements AbEditPage {
     private final JBTN animReverse = new JBTN(0, "animreverse");
     private final JBTN animUnroll = new JBTN(0, "animunroll");
     private final JBTN animCollapse = new JBTN(0, "animcollapse");
+    private final JBTN animSeam = new JBTN(0, "animseam");
     private final JTG lmul = new JTG(0, "setspeed");
     private final JTF tmul = new JTF();
     private final EditHead aep;
@@ -1021,6 +1022,53 @@ implements AbEditPage {
         }
     }
 
+    /**
+     * R183 "First = Last": for every selected part track (all tracks when no part row is
+     * selected), copies the first keyframe's value into the last keyframe. Frame positions,
+     * easing and all other columns stay untouched. Returns the number of tracks changed; 0 when
+     * there is nothing to do.
+     */
+    public int applySeamValues() {
+        if (AnimProductionMode.vanilla()) {
+            return 0;
+        }
+        AnimCE ac = this.maet.anim;
+        MaAnim ma = this.maet.ma;
+        if (ac == null || ma == null) {
+            return 0;
+        }
+        int[] rows = this.maet.getSelectedRows();
+        this.change(true);
+        int changed = AnimBatchOps.matchLastKeyToFirst(ma, rows);
+        if (changed <= 0) {
+            this.change(false);
+            return 0;
+        }
+        ac.unSave("maanim last frame = first frame");
+        this.callBack(null);
+        this.change(false);
+        SwingUtilities.invokeLater(this::syncTimelineDialog);
+        return changed;
+    }
+
+    private void onAnimSeam() {
+        if (AnimProductionMode.vanilla()) {
+            return;
+        }
+        MaAnim ma = this.maet.ma;
+        if (ma == null) {
+            return;
+        }
+        String title = Page.get(0, "animseam");
+        try {
+            if (this.applySeamValues() <= 0) {
+                Opts.pop(Page.get(0, "animseamnone"), title);
+            }
+        } catch (Throwable t) {
+            Opts.pop(String.valueOf(t), title);
+        }
+    }
+
     private void onAnimCollapse() {
         if (AnimProductionMode.vanilla()) {
             return;
@@ -1054,6 +1102,10 @@ implements AbEditPage {
 
     public JButton collapseButtonForTest() {
         return this.animCollapse;
+    }
+
+    public JButton seamButtonForTest() {
+        return this.animSeam;
     }
 
     public JButton clearRangeButtonForTest() {
@@ -1126,6 +1178,7 @@ implements AbEditPage {
         MaAnimEditPage.set(this.animReverse, x, y, 1200, 940, 200, 50);
         MaAnimEditPage.set(this.animUnroll, x, y, 1200, 1000, 200, 50);
         MaAnimEditPage.set(this.animCollapse, x, y, 1200, 1060, 200, 50);
+        MaAnimEditPage.set(this.animSeam, x, y, 1200, 1120, 200, 50);
         MaAnimEditPage.set(this.camres, x, y, 350, 0, 200, 50);
         MaAnimEditPage.set(this.zomres, x, y, 560, 0, 200, 50);
         MaAnimEditPage.set(this.range, x, y, 762, 0, 80, 50);
@@ -1229,6 +1282,7 @@ implements AbEditPage {
         this.animReverse.setEnabled(this.maet.ma != null);
         this.animUnroll.setEnabled(this.maet.ma != null);
         this.animCollapse.setEnabled(this.maet.ma != null);
+        this.animSeam.setEnabled(this.maet.ma != null);
         this.syncTimelineDialog();
         this.sb.paint(this.sb.getGraphics());
         this.ab.draw();
@@ -1401,6 +1455,7 @@ implements AbEditPage {
         this.animReverse.addActionListener(a -> this.onAnimReverse());
         this.animUnroll.addActionListener(a -> this.onAnimUnroll());
         this.animCollapse.addActionListener(a -> this.onAnimCollapse());
+        this.animSeam.addActionListener(a -> this.onAnimSeam());
         this.camres.setLnr(x -> {
             AnimBox.ori.x = 0.0f;
             AnimBox.ori.y = 0.0f;
@@ -1722,6 +1777,7 @@ implements AbEditPage {
         java.awt.Component[] forkTools = new java.awt.Component[]{
                 this.timeline, this.tlopen, this.easevis, this.animExport, this.animReverse, this.animUnroll, this.advs,
                 this.animCollapse,
+                this.animSeam,
                 this.polish, this.merge, this.addfs, this.jstfs,
                 this.addvs, this.jstvs, this.trimfs, this.jtrim,
                 this.range, this.jrange, this.autorange, this.rangeclear, this.jthr,
@@ -1753,6 +1809,8 @@ implements AbEditPage {
         this.animUnroll.setEnabled(false);
         this.add(this.animCollapse);
         this.animCollapse.setEnabled(false);
+        this.add(this.animSeam);
+        this.animSeam.setEnabled(false);
         this.add(this.aep);
         this.add(this.back);
         this.add(this.camres);
@@ -1834,6 +1892,7 @@ implements AbEditPage {
         AnimTip.set(this.animReverse, "tip_animreverse");
         AnimTip.set(this.animUnroll, "tip_animunroll");
         AnimTip.set(this.animCollapse, "tip_animcollapse");
+        AnimTip.set(this.animSeam, "tip_animseam");
         AnimTip.set(this.addp, "tip_addp");
         AnimTip.set(this.remp, "tip_remp");
         AnimTip.set(this.advs, "tip_advs");
@@ -1951,6 +2010,7 @@ implements AbEditPage {
             this.animReverse.setEnabled(anim != null);
             this.animUnroll.setEnabled(anim != null);
             this.animCollapse.setEnabled(anim != null);
+            this.animSeam.setEnabled(anim != null);
             this.addp.setEnabled(anim != null);
             this.adda.setEnabled(this.curAnim != null
                     && this.curAnim.id != null

@@ -2,6 +2,20 @@
 
 ## 1.0.0.0 (BCU 0-5-8-13)
 
+### R183 First = Last button (last keyframe value matches first keyframe)
+
+### English
+
+- **New**: the Animation editor toolbar (below **Finite → -1**) adds a **First = Last** button. For every selected part track (all tracks of the animation when no part row is selected) it copies the first keyframe's value into the last keyframe. Only the value column changes: the last frame position, easing, In/Out, part header ints and name stay untouched.
+- Tracks with fewer than two keyframes or an already matching last value are skipped; if nothing can be applied a message is shown. The action is undoable, disabled in original-animation mode, and refreshes the preview and timeline dialog. Useful for closing a loop, especially after Finite → -1 full-length padding.
+- Verification: YunaSmoke13 **70/70**, YunaR182Probe **23/23**, YunaR183Probe **14/14**, YunaConfigPreserveCheck **PASS**, LoadAll **864/864**. YunaJoglProbe remains blocked by this desktop's OpenGL configuration (the unmodified R177 JAR fails identically). JAR 3,340,918 bytes, SHA-256 `E5232AEB1D52EFE4BB8E2C525B96D6F5451E5672397C1D10744165C8A4C0B4C3`.
+
+### 繁體中文
+
+- **新增**：動畫編輯器工具列（「有限 → -1」下方）新增 **「首尾同值」** 按鈕。對選取的部件軌道（未選取部件列時為目前動畫全部軌道），把第一個關鍵幀的數值複製到最後一個關鍵幀；只改「數值」欄，最後幀的影格位置、Easing、In/Out、部件標頭與名稱維持不變。
+- 只有一個關鍵幀、空軌道或首尾數值已相同的軌道會略過；全部無可套用時顯示提示。操作可撤銷、原版動畫模式停用，完成後刷新預覽與時間軸對話框。適合閉合循環，特別是在「有限 → -1」全長補齊之後。
+- 驗證：YunaSmoke13 **70/70**、YunaR182Probe **23/23**、YunaR183Probe **14/14**、YunaConfigPreserveCheck **PASS**、LoadAll **864/864**。YunaJoglProbe 仍受此桌面 OpenGL 設定限制（未修改的 R177 同樣失敗）。JAR 3,340,918 bytes，SHA-256 `E5232AEB1D52EFE4BB8E2C525B96D6F5451E5672397C1D10744165C8A4C0B4C3`。
+
 ### R182 animation editor: full-cycle finite → -1, .5-frame snap setting, existing-key reveal
 
 ### English

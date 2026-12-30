@@ -161,6 +161,50 @@ public final class AnimBatchOps {
     }
 
     /**
+     * R183 "First = Last": copies the first keyframe's value into the last keyframe of every
+     * selected part track (all tracks when partRows is null/empty). Only the value column of the
+     * last row changes: its frame position, easing, In/Out and the first keyframe stay untouched.
+     * Tracks with fewer than two keyframes or with an already matching last value are skipped.
+     * Returns the number of tracks whose value changed (0 when there is nothing to do).
+     */
+    public static int matchLastKeyToFirst(MaAnim ma, int[] partRows) {
+        if (ma == null || ma.parts == null || ma.n <= 0)
+            return 0;
+        int plen = Math.min(ma.n, ma.parts.length);
+        boolean[] target = new boolean[plen];
+        if (partRows == null || partRows.length == 0) {
+            for (int i = 0; i < plen; ++i)
+                target[i] = true;
+        } else {
+            for (int r : partRows)
+                if (r >= 0 && r < plen)
+                    target[r] = true;
+        }
+        int changed = 0;
+        for (int i = 0; i < plen; ++i) {
+            if (!target[i])
+                continue;
+            Part p = ma.parts[i];
+            if (p == null || p.moves == null || p.n < 2)
+                continue;
+            int lim = Math.min(p.n, p.moves.length);
+            if (lim < 2)
+                continue;
+            int[] first = p.moves[0];
+            int[] last = p.moves[lim - 1];
+            if (first == null || last == null || first.length < 2 || last.length < 2)
+                continue;
+            if (last[1] == first[1])
+                continue;
+            last[1] = first[1];
+            ++changed;
+        }
+        if (changed > 0)
+            ma.validate();
+        return changed;
+    }
+
+    /**
      * Single-editor batch Trim. A positive trim keeps keyframes at or before that raw frame; a
      * negative trim keeps keyframes at or after its absolute value. The startup-key guard and
      * raw-frame rules mirror the animation editor's Trim field.
