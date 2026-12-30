@@ -1,4 +1,6 @@
-
+/*
+ * Decompiled with CFR 0.152.
+ */
 package page.anim;
 
 import common.CommonStatic;
@@ -47,7 +49,7 @@ implements TreeCont {
     private static final String[] mod = new String[]{"0 parent", "1 id", "2 sprite", "3 z-order", "4 pos-x", "5 pos-y", "6 pivot-x", "7 pivot-y", "8 scale", "9 scale-x", "10 scale-y", "11 angle", "12 opacity", "13 horizontal flip", "14 vertical flip", "50 extendX", "52 extendY", "53 mult scale"};
     private final JBTN back = new JBTN(0, "back");
     private final JBTN tlopen = new JBTN(0, "animtimeline");
-
+    /* fork: PNG / GIF export entry for the current animation / state */
     private final JBTN animExport = new JBTN(0, "animexportbtn");
     private AnimGifExportDialog exportDialog;
     private AnimTimelineDialog tldlg;
@@ -77,11 +79,11 @@ implements TreeCont {
     private final JBTN revt = new JBTN(0, "revt");
     private final JBTN polish = new JBTN(0, "polish");
     private final JBTN merge = new JBTN(0, "merge");
-    private final JL addfs = new JL(0, "addfs");
+    private final JBTN addfs = new JBTN(0, "addfs");
     private final JTF jstfs = new JTF();
-    private final JL addvs = new JL(0, "addvs");
+    private final JBTN addvs = new JBTN(0, "addvs");
     private final JTF jstvs = new JTF();
-    private final JL trimfs = new JL(0, "trim");
+    private final JBTN trimfs = new JBTN(0, "trim");
     private final JTF jtrim = new JTF();
     private final JBTN rcam = new JBTN(0, "rescam");
     private final JBTN rzom = new JBTN(0, "reszom");
@@ -109,7 +111,7 @@ implements TreeCont {
     private Part dragPart = null;
     private int dragFrame = 0;
     private boolean dragDirty = false;
-
+    /** R63: last applied original-animation-system state */
     private boolean vanillaApplied;
 
     public AdvAnimEditPage(Page p, AnimCE anim, AnimU.UType id) {
@@ -121,7 +123,8 @@ implements TreeCont {
         this.ini();
         this.applyVanillaMode();
         if (AnimProductionMode.vanilla()) {
-
+            /* the advanced editor belongs to the fork toolset; MaAnimEditPage hides its entry.
+             * If it is opened directly anyway, bounce back to the classic animation editor. */
             this.redirectToClassicIfVanilla();
         }
     }
@@ -145,6 +148,10 @@ implements TreeCont {
         });
     }
 
+    /**
+     * R63: should the advanced editor ever be shown in original-system mode (e.g. constructed
+     * directly without a MainFrame), its fork-only timeline / export entries are hidden.
+     */
     private void applyVanillaMode() {
         boolean vanilla = AnimProductionMode.vanilla();
         if (this.vanillaApplied == vanilla) {
@@ -285,6 +292,10 @@ implements TreeCont {
         this.p = null;
     }
 
+    /*
+     * Right-button dragging: 4/5 = Pos-x/y, 6/7 = Pivot-x/y, 11 = Angle.
+     * A keyframe is created on the current (integer) frame when it does not exist yet.
+     */
     private void dragBegin(Point p) {
         EAnimD<?> ent = this.ab.getEntity();
         Part part = this.mpet.part;
@@ -410,7 +421,9 @@ implements TreeCont {
         this.setBounds(0, 0, x, y);
         AdvAnimEditPage.set(this.back, x, y, 0, 0, 200, 50);
         AdvAnimEditPage.set(this.tlopen, x, y, 200, 0, 300, 50);
-
+        /* R77: the right-hand action panel is reflowed into a 4-column grid (1300..2230) so
+         * buttons never truncate, the two scaling conversions get 280px, and the info boxes
+         * sit in one clean row above the keyframe table. */
         AdvAnimEditPage.set(this.addp, x, y, 300, 750, 200, 50);
         AdvAnimEditPage.set(this.remp, x, y, 300, 800, 200, 50);
         AdvAnimEditPage.set(this.lmul, x, y, 300, 650, 200, 50);
@@ -493,6 +506,11 @@ implements TreeCont {
         this.syncTimelineDialog();
     }
 
+    /*
+     * fork: shared PNG / GIF export dialog for the advanced animation editor. The state of this
+     * editor (animID) is the initial state; the dialog can export a transparent/white PNG of its
+     * start frame, a GIF with a chosen frame count or range, or one full cycle of any state.
+     */
     public void openExportDialog() {
         if (AnimProductionMode.vanilla()) {
             return;
@@ -538,6 +556,7 @@ implements TreeCont {
         }
     }
 
+    /** opens the modeless multi-lane timeline for this animation */
     private void openTimelineDialog() {
         if (AnimProductionMode.vanilla()) {
             return;
@@ -602,106 +621,15 @@ implements TreeCont {
     }
 
     private void addListeners$4() {
-        this.shift.setLnr(x -> {
-            if (this.changing) {
-                return;
-            }
-            this.changing = true;
-            int[] amts = CommonStatic.parseIntsN(this.tshift.getText());
-            int shiftamt = amts.length == 0 ? 0 : amts[0];
-            this.tshift.setText("");
-            Part[] partArray = this.maet.getSelected();
-            int n = partArray.length;
-            int n2 = 0;
-            while (n2 < n) {
-                Part p = partArray[n2];
-                if (shiftamt > 0 && p.n > 0 && p.moves[0][0] == 0) {
-                    int[][] moves = new int[p.n + 1][];
-                    moves[0] = (int[])p.moves[0].clone();
-                    System.arraycopy(p.moves, 0, moves, 1, p.n);
-                    p.moves = moves;
-                    ++p.n;
-                    int i = 1;
-                    while (i < p.n) {
-                        int[] nArray = p.moves[i];
-                        nArray[0] = nArray[0] + shiftamt;
-                        ++i;
-                    }
-                } else {
-                    int[][] nArray = p.moves;
-                    int n3 = p.moves.length;
-                    int n4 = 0;
-                    while (n4 < n3) {
-                        int[] line = nArray[n4];
-                        line[0] = line[0] + shiftamt;
-                        ++n4;
-                    }
-                }
-                p.validate();
-                ++n2;
-            }
-            this.maet.ma.validate();
-            this.maet.anim.unSave("maanim shift parts");
-            this.changing = false;
-        });
+        this.shift.setLnr(x -> this.shiftParts());
+        this.tshift.addActionListener(e -> this.shiftParts());
         this.tmul.setLnr(x -> {
-            String str;
-            if (this.changing) {
+            if (x.isTemporary()) {
                 return;
             }
-            this.changing = true;
-            float d = (float)CommonStatic.parseIntN(this.tmul.getText()) * 0.01f;
-            if (d <= 0.0f) {
-                this.tmul.setText("");
-                this.changing = false;
-                return;
-            }
-            String string = str = d < 1.0f ? "Decrease " : "Increase ";
-            if (!Opts.conf(String.valueOf(str) + "animation speed to " + d * 100.0f + "%?")) {
-                this.changing = false;
-                return;
-            }
-            if (this.lmul.isSelected() && this.maet.getSelected().length > 0) {
-                Part[] partArray = this.maet.getSelected();
-                int n = partArray.length;
-                int n2 = 0;
-                while (n2 < n) {
-                    Part p = partArray[n2];
-                    int[][] nArray = p.moves;
-                    int n3 = p.moves.length;
-                    int n4 = 0;
-                    while (n4 < n3) {
-                        int[] line = nArray[n4];
-                        line[0] = (int)((float)line[0] * d);
-                        ++n4;
-                    }
-                    p.off = (int)((float)p.off * d);
-                    p.validate();
-                    ++n2;
-                }
-            } else {
-                Part[] partArray = this.maet.ma.parts;
-                int n = this.maet.ma.parts.length;
-                int n5 = 0;
-                while (n5 < n) {
-                    Part p = partArray[n5];
-                    int[][] nArray = p.moves;
-                    int n6 = p.moves.length;
-                    int n7 = 0;
-                    while (n7 < n6) {
-                        int[] line = nArray[n7];
-                        line[0] = (int)((float)line[0] * d);
-                        ++n7;
-                    }
-                    p.off = (int)((float)p.off * d);
-                    p.validate();
-                    ++n5;
-                }
-            }
-            this.maet.ma.validate();
-            this.maet.anim.unSave("maanim multiply");
-            this.changing = false;
+            this.applySpeedMultiplier();
         });
+        this.tmul.addActionListener(e -> this.applySpeedMultiplier());
         this.same.setLnr(x -> this.change(0, z -> this.setCs(this.findRep(this.mpet.part))));
         this.sort.setLnr(x -> Arrays.sort(this.maet.ma.parts));
         this.clea.setLnr(x -> {
@@ -810,6 +738,85 @@ implements TreeCont {
             this.maet.anim.unSave("maanim old scale (8 -> 53)");
             this.callBack(null);
         });
+    }
+
+    /** advanced-editor Shift Parts: field Enter or button click confirms, then shifts each selected part */
+    private void shiftParts() {
+        if (this.changing) {
+            return;
+        }
+        int[] amts = CommonStatic.parseIntsN(this.tshift.getText());
+        int shiftamt = amts.length == 0 ? 0 : amts[0];
+        int[] rows = this.maet.getSelectedRows();
+        if (shiftamt == 0 || rows.length == 0
+                || !Opts.conf("Shift every keyframe of the selected parts by " + shiftamt + "f?")) {
+            return;
+        }
+        this.changing = true;
+        this.tshift.setText("");
+        AnimBatchOps.shiftSelection(this.maet.ma, rows, shiftamt);
+        this.maet.anim.unSave("maanim shift parts");
+        this.changing = false;
+    }
+
+    /** speed % field: Enter or leaving the field asks for confirmation, then rescales */
+    private void applySpeedMultiplier() {
+        String str;
+        if (this.changing) {
+            return;
+        }
+        this.changing = true;
+        float d = (float)CommonStatic.parseIntN(this.tmul.getText()) * 0.01f;
+        if (d <= 0.0f) {
+            this.tmul.setText("");
+            this.changing = false;
+            return;
+        }
+        String string = str = d < 1.0f ? "Decrease " : "Increase ";
+        if (!Opts.conf(String.valueOf(str) + "animation speed to " + d * 100.0f + "%?")) {
+            this.changing = false;
+            return;
+        }
+        if (this.lmul.isSelected() && this.maet.getSelected().length > 0) {
+            Part[] partArray = this.maet.getSelected();
+            int n = partArray.length;
+            int n2 = 0;
+            while (n2 < n) {
+                Part p = partArray[n2];
+                int[][] nArray = p.moves;
+                int n3 = p.moves.length;
+                int n4 = 0;
+                while (n4 < n3) {
+                    int[] line = nArray[n4];
+                    line[0] = (int)((float)line[0] * d);
+                    ++n4;
+                }
+                p.off = (int)((float)p.off * d);
+                p.validate();
+                ++n2;
+            }
+        } else {
+            Part[] partArray = this.maet.ma.parts;
+            int n = this.maet.ma.parts.length;
+            int n5 = 0;
+            while (n5 < n) {
+                Part p = partArray[n5];
+                int[][] nArray = p.moves;
+                int n6 = p.moves.length;
+                int n7 = 0;
+                while (n7 < n6) {
+                    int[] line = nArray[n7];
+                    line[0] = (int)((float)line[0] * d);
+                    ++n7;
+                }
+                p.off = (int)((float)p.off * d);
+                p.validate();
+                ++n5;
+            }
+        }
+        this.maet.ma.validate();
+        this.maet.anim.unSave("maanim multiply");
+        this.changing = false;
     }
 
     private void addListeners$5() {
@@ -1249,6 +1256,9 @@ implements TreeCont {
         this.jstfs.setEnabled(false);
         this.jstvs.setEnabled(false);
         this.jtrim.setEnabled(false);
+        this.addfs.setEnabled(false);
+        this.addvs.setEnabled(false);
+        this.trimfs.setEnabled(false);
         this.merge.setEnabled(false);
         this.polish.setEnabled(false);
         this.rcam.setLnr(x -> {
@@ -1264,148 +1274,18 @@ implements TreeCont {
             this.jstfs.setEnabled(n > 0);
             this.jstvs.setEnabled(n > 0);
             this.jtrim.setEnabled(n > 0);
+            this.addfs.setEnabled(n > 0);
+            this.addvs.setEnabled(n > 0);
+            this.trimfs.setEnabled(n > 0);
             this.merge.setEnabled(n >= 2);
             this.polish.setEnabled(n > 0);
         });
-        this.jstfs.setLnr(theJ -> {
-            MaAnim anim = this.maet.ma;
-            if (anim == null || theJ.isTemporary() || this.isAdj() || this.jstfs.getText().isEmpty()) {
-                return;
-            }
-            int add = CommonStatic.parseIntN(this.jstfs.getText());
-            int[] rows = this.maet.getSelectedRows();
-            if (add == 0 || rows.length == 0 || !Opts.conf((add > 0 ? "Add " : "Subtract ") + Math.abs(add) + "f startup time for the selected parts?")) {
-                return;
-            }
-            this.change(true);
-            int i = 0;
-            while (i < rows.length) {
-                Part p = anim.parts[rows[i]];
-                if (p != null) {
-                    int[] prows = this.mpet.getSelectedRows();
-                    if (prows.length == 0) {
-                        int k = 0;
-                        while (k < p.n) {
-                            int[] nArray = p.moves[k];
-                            nArray[0] = nArray[0] + add;
-                            ++k;
-                        }
-                    } else {
-                        int k = 0;
-                        while (k < prows.length) {
-                            int prow = prows[k];
-                            if (prow >= 0 && prow < p.n) {
-                                int[] nArray = p.moves[prow];
-                                nArray[0] = nArray[0] + add;
-                            }
-                            ++k;
-                        }
-                    }
-                    p.validate();
-                }
-                ++i;
-            }
-            anim.validate();
-            this.maet.anim.unSave("maanim add " + add + "f startup");
-            this.callBack(null);
-            this.change(false);
-        });
-        this.jstvs.setLnr(theJ -> {
-            MaAnim anim = this.maet.ma;
-            if (anim == null || theJ.isTemporary() || this.isAdj() || this.jstvs.getText().isEmpty()) {
-                return;
-            }
-            int add = CommonStatic.parseIntN(this.jstvs.getText());
-            int[] rows = this.maet.getSelectedRows();
-            if (add == 0 || rows.length == 0 || !Opts.conf((add > 0 ? "Add " : "Subtract ") + Math.abs(add) + " to the values of the selected parts?")) {
-                return;
-            }
-            this.change(true);
-            int i = 0;
-            while (i < rows.length) {
-                Part p = anim.parts[rows[i]];
-                if (p != null) {
-                    int[] prows = this.mpet.getSelectedRows();
-                    if (prows.length == 0) {
-                        int k = 0;
-                        while (k < p.n) {
-                            int[] nArray = p.moves[k];
-                            nArray[1] = nArray[1] + add;
-                            ++k;
-                        }
-                    } else {
-                        int k = 0;
-                        while (k < prows.length) {
-                            int prow = prows[k];
-                            if (prow >= 0 && prow < p.n) {
-                                int[] nArray = p.moves[prow];
-                                nArray[1] = nArray[1] + add;
-                            }
-                            ++k;
-                        }
-                    }
-                    p.validate();
-                }
-                ++i;
-            }
-            anim.validate();
-            this.maet.anim.unSave("maanim add " + add + " to values");
-            this.callBack(null);
-            this.change(false);
-        });
-        this.jtrim.setLnr(theJ -> {
-            MaAnim anim = this.maet.ma;
-            if (anim == null || theJ.isTemporary() || this.jtrim.getText().isEmpty()) {
-                return;
-            }
-            int trim = CommonStatic.parseIntN(this.jtrim.getText());
-            int[] rows = this.maet.getSelectedRows();
-            if (trim == 0 || rows.length == 0 || !Opts.conf("Trim every keyframe timed " + (trim > 0 ? "after " : "before ") + trim + "f for the selected parts?")) {
-                return;
-            }
-            this.change(true);
-            int i = 0;
-            while (i < rows.length) {
-                Part p = anim.parts[rows[i]];
-                if (p != null) {
-                    if (trim > 0) {
-                        int k = p.n - 1;
-                        while (k >= 0) {
-                            if (p.moves[k][0] <= trim || k == 0 && p.moves[0][0] > Math.abs(trim)) {
-                                p.n = k + 1;
-                                break;
-                            }
-                            --k;
-                        }
-                        if (p.n < p.moves.length) {
-                            p.moves = (int[][])Arrays.copyOf(p.moves, p.n);
-                        }
-                    } else {
-                        int v = -1;
-                        int k = 0;
-                        while (k < p.n) {
-                            if (p.moves[k][0] >= Math.abs(trim) || k == p.n - 1 && p.moves[k][0] < Math.abs(trim)) {
-                                v = k;
-                                break;
-                            }
-                            ++k;
-                        }
-                        if (v > 0) {
-                            int[][] moovs = new int[p.moves.length - v][];
-                            System.arraycopy(p.moves, v, moovs, 0, moovs.length);
-                            p.moves = moovs;
-                            p.n = moovs.length;
-                        }
-                    }
-                    p.validate();
-                }
-                ++i;
-            }
-            anim.validate();
-            this.maet.anim.unSave("maanim trim to " + trim + "f");
-            this.callBack(null);
-            this.change(false);
-        });
+        this.jstfs.addActionListener(e -> this.addStartFrames());
+        this.addfs.setLnr(e -> this.addStartFrames());
+        this.jstvs.addActionListener(e -> this.addValues());
+        this.addvs.setLnr(e -> this.addValues());
+        this.jtrim.addActionListener(e -> this.trimKeys());
+        this.trimfs.setLnr(e -> this.trimKeys());
         this.merge.setLnr(x -> {
             MaAnim anim = this.maet.ma;
             int[] rows = this.maet.getSelectedRows();
@@ -1495,6 +1375,62 @@ implements TreeCont {
         });
     }
 
+    /** batch "Add Start Frames": Enter in the field or the adjacent button confirms, then applies */
+    private void addStartFrames() {
+        MaAnim anim = this.maet.ma;
+        if (anim == null || this.isAdj() || this.jstfs.getText().isEmpty()) {
+            return;
+        }
+        int add = CommonStatic.parseIntN(this.jstfs.getText());
+        int[] rows = this.maet.getSelectedRows();
+        if (add == 0 || rows.length == 0
+                || !Opts.conf((add > 0 ? "Add " : "Subtract ") + Math.abs(add) + "f startup time for the selected parts?")) {
+            return;
+        }
+        this.change(true);
+        AnimBatchOps.addStartFrames(anim, rows, this.mpet.getSelectedRows(), add);
+        this.maet.anim.unSave("maanim add " + add + "f startup");
+        this.callBack(null);
+        this.change(false);
+    }
+
+    private void addValues() {
+        MaAnim anim = this.maet.ma;
+        if (anim == null || this.isAdj() || this.jstvs.getText().isEmpty()) {
+            return;
+        }
+        int add = CommonStatic.parseIntN(this.jstvs.getText());
+        int[] rows = this.maet.getSelectedRows();
+        if (add == 0 || rows.length == 0
+                || !Opts.conf((add > 0 ? "Add " : "Subtract ") + Math.abs(add) + " to the values of the selected parts?")) {
+            return;
+        }
+        this.change(true);
+        AnimBatchOps.addToValues(anim, rows, this.mpet.getSelectedRows(), add);
+        this.maet.anim.unSave("maanim add " + add + " to values");
+        this.callBack(null);
+        this.change(false);
+    }
+
+    private void trimKeys() {
+        MaAnim anim = this.maet.ma;
+        if (anim == null || this.jtrim.getText().isEmpty()) {
+            return;
+        }
+        int trim = CommonStatic.parseIntN(this.jtrim.getText());
+        int[] rows = this.maet.getSelectedRows();
+        if (trim == 0 || rows.length == 0
+                || !Opts.conf("Trim every keyframe timed " + (trim > 0 ? "after " : "before ") + trim + "f for the selected parts?")) {
+            return;
+        }
+        this.change(true);
+        AnimBatchOps.trim(anim, rows, trim);
+        this.maet.anim.unSave("maanim trim to " + trim + "f");
+        this.callBack(null);
+        this.change(false);
+    }
+
+    /** R77: localized "no value yet" text for the four live-info boxes. */
     private void setInfoPlaceholders() {
         try {
             String d = "—";

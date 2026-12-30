@@ -1,4 +1,6 @@
-
+/*
+ * Decompiled with CFR 0.152.
+ */
 package page.anim;
 
 import common.CommonStatic;
@@ -54,7 +56,11 @@ extends Page
 implements AbEditPage {
     private static final long serialVersionUID = 1L;
     private static final float res = 0.95f;
-
+    /*
+     * Range values are drawn as x * siz * 1.25f * 0.32f pixels
+     * (EAnimI.visualizeRange), so one measured pixel at scale 1 equals
+     * 1 / (1.25 * 0.32) = 2.5 range units.
+     */
     private static final float RANGE_PER_PIXEL = 1.0f / (1.25f * 0.32f);
     private static final String[] mod = new String[]{"0 parent", "1 id", "2 sprite", "3 z-order", "4 pos-x", "5 pos-y", "6 pivot-x", "7 pivot-y", "8 scale", "9 scale-x", "10 scale-y", "11 angle", "12 opacity", "13 horizontal flip", "14 vertical flip", "50 extendX", "52 extendY", "53 scale mult"};
     private final JBTN back = new JBTN(0, "back");
@@ -76,7 +82,10 @@ implements AbEditPage {
     private final JTG jtb = new JTG(0, "pause");
     private final JBTN nex = new JBTN(0, "nextf");
     private final JSlider jtl = new JSlider();
-
+    /*
+     * keyframe timeline: diamonds for the selected part plus a playhead, click to seek.
+     * Pure visualization, the animation data is never modified here.
+     */
     private int frameMark = -1;
     private final java.util.TreeSet<Integer> hitMarks = new java.util.TreeSet<Integer>();
     private AnimCE markAnim;
@@ -90,7 +99,7 @@ implements AbEditPage {
     });
     private final JBTN tlopen = new JBTN(0, "animtimeline");
     private final JBTN easevis = new JBTN(0, "easevisopen");
-
+    /* fork: PNG / GIF export entry for the current animation / state */
     private final JBTN animExport = new JBTN(0, "animexportbtn");
     private AnimGifExportDialog exportDialog;
     private AnimTimelineDialog tldlg;
@@ -113,11 +122,11 @@ implements AbEditPage {
     private final JLabel infm = new OutlineText.Label("");
     private final JBTN polish = new JBTN(0, "polish");
     private final JBTN merge = new JBTN(0, "merge");
-    private final page.JL addfs = new page.JL(0, "addfs");
+    private final JBTN addfs = new JBTN(0, "addfs");
     private final JTF jstfs = new JTF();
-    private final page.JL addvs = new page.JL(0, "addvs");
+    private final JBTN addvs = new JBTN(0, "addvs");
     private final JTF jstvs = new JTF();
-    private final page.JL trimfs = new page.JL(0, "trim");
+    private final JBTN trimfs = new JBTN(0, "trim");
     private final JTF jtrim = new JTF();
     private final JLabel range = new JLabel(MainLocale.getLoc(0, "range"));
     private final JTF jrange = new JTF("[0,0]");
@@ -132,7 +141,7 @@ implements AbEditPage {
     private Point p = null;
     private boolean pause;
     private boolean changing;
-
+    /** R63: last applied original-animation-system state (used to make applyVanillaMode idempotent) */
     private boolean vanillaApplied;
     private boolean dragged;
     private Point dragStart = null;
@@ -477,6 +486,9 @@ implements AbEditPage {
         this.jstfs.setEnabled(false);
         this.jstvs.setEnabled(false);
         this.jtrim.setEnabled(false);
+        this.addfs.setEnabled(false);
+        this.addvs.setEnabled(false);
+        this.trimfs.setEnabled(false);
         this.merge.setEnabled(false);
         this.polish.setEnabled(false);
         this.maet.getSelectionModel().addListSelectionListener(l -> {
@@ -487,157 +499,18 @@ implements AbEditPage {
             this.jstfs.setEnabled(n > 0);
             this.jstvs.setEnabled(n > 0);
             this.jtrim.setEnabled(n > 0);
+            this.addfs.setEnabled(n > 0);
+            this.addvs.setEnabled(n > 0);
+            this.trimfs.setEnabled(n > 0);
             this.merge.setEnabled(n >= 2);
             this.polish.setEnabled(n > 0);
         });
-        this.jstfs.setLnr(theJ -> {
-            if (AnimProductionMode.vanilla()) {
-                return;
-            }
-            MaAnim anim = this.maet.ma;
-            if (anim == null || theJ.isTemporary() || this.isAdj() || this.jstfs.getText().isEmpty()) {
-                return;
-            }
-            int add = CommonStatic.parseIntN(this.jstfs.getText());
-            int[] rows = this.maet.getSelectedRows();
-            if (add == 0 || rows.length == 0 || !Opts.conf((add > 0 ? "Add " : "Subtract ") + Math.abs(add) + "f startup time for the selected parts?")) {
-                return;
-            }
-            this.change(true);
-            int i = 0;
-            while (i < rows.length) {
-                Part p = anim.parts[rows[i]];
-                if (p != null) {
-                    int[] prows = this.mpet.getSelectedRows();
-                    if (prows.length == 0) {
-                        int k = 0;
-                        while (k < p.n) {
-                            int[] mv = p.moves[k];
-                            mv[0] = mv[0] + add;
-                            ++k;
-                        }
-                    } else {
-                        int k = 0;
-                        while (k < prows.length) {
-                            int prow = prows[k];
-                            if (prow >= 0 && prow < p.n) {
-                                int[] mv = p.moves[prow];
-                                mv[0] = mv[0] + add;
-                            }
-                            ++k;
-                        }
-                    }
-                    p.validate();
-                }
-                ++i;
-            }
-            anim.validate();
-            this.maet.anim.unSave("maanim add " + add + "f startup");
-            this.callBack(null);
-            this.change(false);
-        });
-        this.jstvs.setLnr(theJ -> {
-            if (AnimProductionMode.vanilla()) {
-                return;
-            }
-            MaAnim anim = this.maet.ma;
-            if (anim == null || theJ.isTemporary() || this.isAdj() || this.jstvs.getText().isEmpty()) {
-                return;
-            }
-            int add = CommonStatic.parseIntN(this.jstvs.getText());
-            int[] rows = this.maet.getSelectedRows();
-            if (add == 0 || rows.length == 0 || !Opts.conf((add > 0 ? "Add " : "Subtract ") + Math.abs(add) + " to the values of the selected parts?")) {
-                return;
-            }
-            this.change(true);
-            int i = 0;
-            while (i < rows.length) {
-                Part p = anim.parts[rows[i]];
-                if (p != null) {
-                    int[] prows = this.mpet.getSelectedRows();
-                    if (prows.length == 0) {
-                        int k = 0;
-                        while (k < p.n) {
-                            int[] mv = p.moves[k];
-                            mv[1] = mv[1] + add;
-                            ++k;
-                        }
-                    } else {
-                        int k = 0;
-                        while (k < prows.length) {
-                            int prow = prows[k];
-                            if (prow >= 0 && prow < p.n) {
-                                int[] mv = p.moves[prow];
-                                mv[1] = mv[1] + add;
-                            }
-                            ++k;
-                        }
-                    }
-                    p.validate();
-                }
-                ++i;
-            }
-            anim.validate();
-            this.maet.anim.unSave("maanim add " + add + " to values");
-            this.callBack(null);
-            this.change(false);
-        });
-        this.jtrim.setLnr(theJ -> {
-            if (AnimProductionMode.vanilla()) {
-                return;
-            }
-            MaAnim anim = this.maet.ma;
-            if (anim == null || theJ.isTemporary() || this.jtrim.getText().isEmpty()) {
-                return;
-            }
-            int trim = CommonStatic.parseIntN(this.jtrim.getText());
-            int[] rows = this.maet.getSelectedRows();
-            if (trim == 0 || rows.length == 0 || !Opts.conf("Trim every keyframe timed " + (trim > 0 ? "after " : "before ") + trim + "f for the selected parts?")) {
-                return;
-            }
-            this.change(true);
-            int i = 0;
-            while (i < rows.length) {
-                Part p = anim.parts[rows[i]];
-                if (p != null) {
-                    if (trim > 0) {
-                        int k = p.n - 1;
-                        while (k >= 0) {
-                            if (p.moves[k][0] <= trim || k == 0 && p.moves[0][0] > Math.abs(trim)) {
-                                p.n = k + 1;
-                                break;
-                            }
-                            --k;
-                        }
-                        if (p.n < p.moves.length) {
-                            p.moves = (int[][])Arrays.copyOf(p.moves, p.n);
-                        }
-                    } else {
-                        int v = -1;
-                        int k = 0;
-                        while (k < p.n) {
-                            if (p.moves[k][0] >= Math.abs(trim) || k == p.n - 1 && p.moves[k][0] < Math.abs(trim)) {
-                                v = k;
-                                break;
-                            }
-                            ++k;
-                        }
-                        if (v > 0) {
-                            int[][] moovs = new int[p.moves.length - v][];
-                            System.arraycopy(p.moves, v, moovs, 0, moovs.length);
-                            p.moves = moovs;
-                            p.n = moovs.length;
-                        }
-                    }
-                    p.validate();
-                }
-                ++i;
-            }
-            anim.validate();
-            this.maet.anim.unSave("maanim trim to " + trim + "f");
-            this.callBack(null);
-            this.change(false);
-        });
+        this.jstfs.addActionListener(e -> this.addStartFrames());
+        this.addfs.setLnr(e -> this.addStartFrames());
+        this.jstvs.addActionListener(e -> this.addValues());
+        this.addvs.setLnr(e -> this.addValues());
+        this.jtrim.addActionListener(e -> this.trimKeys());
+        this.trimfs.setLnr(e -> this.trimKeys());
         this.merge.setLnr(x -> {
             if (AnimProductionMode.vanilla()) {
                 return;
@@ -733,6 +606,70 @@ implements AbEditPage {
         });
     }
 
+    /** batch "Add Start Frames": Enter in the field or the adjacent button confirms, then applies */
+    private void addStartFrames() {
+        if (AnimProductionMode.vanilla()) {
+            return;
+        }
+        MaAnim anim = this.maet.ma;
+        if (anim == null || this.isAdj() || this.jstfs.getText().isEmpty()) {
+            return;
+        }
+        int add = CommonStatic.parseIntN(this.jstfs.getText());
+        int[] rows = this.maet.getSelectedRows();
+        if (add == 0 || rows.length == 0
+                || !Opts.conf((add > 0 ? "Add " : "Subtract ") + Math.abs(add) + "f startup time for the selected parts?")) {
+            return;
+        }
+        this.change(true);
+        AnimBatchOps.addStartFrames(anim, rows, this.mpet.getSelectedRows(), add);
+        this.maet.anim.unSave("maanim add " + add + "f startup");
+        this.callBack(null);
+        this.change(false);
+    }
+
+    private void addValues() {
+        if (AnimProductionMode.vanilla()) {
+            return;
+        }
+        MaAnim anim = this.maet.ma;
+        if (anim == null || this.isAdj() || this.jstvs.getText().isEmpty()) {
+            return;
+        }
+        int add = CommonStatic.parseIntN(this.jstvs.getText());
+        int[] rows = this.maet.getSelectedRows();
+        if (add == 0 || rows.length == 0
+                || !Opts.conf((add > 0 ? "Add " : "Subtract ") + Math.abs(add) + " to the values of the selected parts?")) {
+            return;
+        }
+        this.change(true);
+        AnimBatchOps.addToValues(anim, rows, this.mpet.getSelectedRows(), add);
+        this.maet.anim.unSave("maanim add " + add + " to values");
+        this.callBack(null);
+        this.change(false);
+    }
+
+    private void trimKeys() {
+        if (AnimProductionMode.vanilla()) {
+            return;
+        }
+        MaAnim anim = this.maet.ma;
+        if (anim == null || this.jtrim.getText().isEmpty()) {
+            return;
+        }
+        int trim = CommonStatic.parseIntN(this.jtrim.getText());
+        int[] rows = this.maet.getSelectedRows();
+        if (trim == 0 || rows.length == 0
+                || !Opts.conf("Trim every keyframe timed " + (trim > 0 ? "after " : "before ") + trim + "f for the selected parts?")) {
+            return;
+        }
+        this.change(true);
+        AnimBatchOps.trim(anim, rows, trim);
+        this.maet.anim.unSave("maanim trim to " + trim + "f");
+        this.callBack(null);
+        this.change(false);
+    }
+
     private void autoRange() {
         if (AnimProductionMode.vanilla()) {
             return;
@@ -748,7 +685,11 @@ implements AbEditPage {
         int oy = H;
         float oldTime = ent.ind();
         int oldSele = ent.sele;
-
+        /*
+         * The selection decoration must not be measured: EPart.drawScale draws a
+         * yellow frame 40 px outside the sprite plus the pivot circles, so the
+         * measured span was up to 80 px too wide (about 10% for a 700 px animation).
+         */
         ent.sele = -1;
         int min = Integer.MAX_VALUE;
         int max = -Integer.MAX_VALUE;
@@ -1048,7 +989,11 @@ implements AbEditPage {
         MaAnimEditPage.set(this.jspm, x, y, 0, 750, 300, 450);
         MaAnimEditPage.set((java.awt.Component)((Object)this.ab), x, y, 300, 50, 800, 500);
         MaAnimEditPage.set(this.jspp, x, y, 1100, 50, 300, 500);
-
+        /*
+         * 3.1.4: keep the rightmost column and the preview sheet inside a 50 design-unit margin
+         * (2250 instead of 2300) so buttons/tables are not clipped at the window edge on scaled
+         * displays; the info fields are narrowed to make room for the actions.
+         */
         MaAnimEditPage.set(this.sb, x, y, 1400, 50, 850, 500);
         MaAnimEditPage.set(this.addl, x, y, 2000, 550, 200, 50);
         MaAnimEditPage.set(this.reml, x, y, 2000, 600, 200, 50);
@@ -1128,6 +1073,7 @@ implements AbEditPage {
         }
     }
 
+    /** opens the modeless multi-lane timeline for the current animation */
     private void openTimelineDialog() {
         if (AnimProductionMode.vanilla())
             return;
@@ -1171,6 +1117,11 @@ implements AbEditPage {
         this.tldlg.setMarks(this.hitMarkArray());
     }
 
+    /*
+     * fork: shared PNG / GIF export dialog for the maanim editor. The selected state (jlt) is the
+     * initial state; the dialog can export a transparent/white PNG of its start frame, a GIF with
+     * a chosen frame count or range, or one full cycle of any state (e.g. WALK).
+     */
     public void openExportDialog() {
         if (AnimProductionMode.vanilla())
             return;
@@ -1412,9 +1363,19 @@ implements AbEditPage {
             this.setC(ind);
         }));
         this.tmul.setLnr(x -> {
-            if (AnimProductionMode.vanilla() || this.changing) {
+            if (x.isTemporary()) {
                 return;
             }
+            this.applySpeedMultiplier();
+        });
+        this.tmul.addActionListener(e -> this.applySpeedMultiplier());
+    }
+
+    /** speed % field: Enter or leaving the field asks for confirmation, then rescales */
+    private void applySpeedMultiplier() {
+        if (AnimProductionMode.vanilla() || this.changing) {
+            return;
+        }
             float d = (float)CommonStatic.parseIntN(this.tmul.getText()) * 0.01f;
             if (d <= 0.0f || !Opts.conf(String.valueOf(d < 1.0f ? "Decrease " : "Increase ") + "animation speed to " + d * 100.0f + "%?")) {
                 this.tmul.setText("");
@@ -1459,9 +1420,8 @@ implements AbEditPage {
                 }
             }
             this.maet.ma.validate();
-            this.maet.anim.unSave("maanim multiply");
-            this.changing = false;
-        });
+        this.maet.anim.unSave("maanim multiply");
+        this.changing = false;
     }
 
     private void addListeners$2() {
@@ -1571,6 +1531,17 @@ implements AbEditPage {
         }
     }
 
+    /**
+     * R63: original BCU animation production system (vanillaAnimSystem).
+     *
+     * <p>Only the classic editor controls stay visible: animation tree / state list, part and
+     * keyframe tables, add / remove part and line, add / remove attack animation, sort, camera and
+     * zoom reset, undo / save / view / ImgCut / Model / Anim, playback, frame slider, preview and
+     * the core value fields. Fork-only tools are hidden and their actions also refuse to run:
+     * multi-lane timeline (button and embedded strip), easing curve, PNG/GIF export, advanced
+     * editor, batch polish/merge/time/value/trim tools, auto range and speed tools. EditHead hides
+     * its own fork extras. Switching the config back restores every control.</p>
+     */
     private void applyVanillaMode() {
         boolean vanilla = AnimProductionMode.vanilla();
         if (this.aep != null) {
@@ -1685,7 +1656,7 @@ implements AbEditPage {
         AnimTip.set(this.jspma, "tip_part");
         AnimTip.set(this.jspmp, "tip_key");
         AnimTip.set(this.sb, "tip_sprite");
-
+        /* R77: explain every editor button / field / list on hover. */
         AnimTip.set(this.tlopen, "tip_animtimeline");
         AnimTip.set(this.easevis, "tip_easevis");
         AnimTip.set(this.animExport, "tip_animexport");
@@ -1717,7 +1688,8 @@ implements AbEditPage {
         AnimTip.set(this.lmul, "tip_speed");
         this.addLnrTools();
         this.setRange();
-
+        /* R77: the four live-info boxes are never blank (the old empty first box looked like a
+         * missing-text button in the right panel). */
         this.setInfoPlaceholders();
         this.add(this.sort);
         this.agt.renewNodes();
@@ -1746,6 +1718,7 @@ implements AbEditPage {
         AnimExportUi.configure(this.animExport);
     }
 
+    /** R77: localized "no value yet" text for the four live-info boxes (never an empty box). */
     private void setInfoPlaceholders() {
         try {
             String d = "—";
@@ -1918,6 +1891,7 @@ implements AbEditPage {
         }
     }
 
+    /** editor state captured before undo/redo so the user keeps their place */
     public static final class UndoState {
         public int animIndex;
         public int[] partRows;
@@ -1947,6 +1921,7 @@ implements AbEditPage {
         return s;
     }
 
+    /** re-applies the captured part/key selection, playhead and preview/timeline zoom after undo/redo */
     public void restoreUndoState(UndoState s) {
         if (s == null)
             return;

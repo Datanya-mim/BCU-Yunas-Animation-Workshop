@@ -2,6 +2,22 @@
 
 ## 1.0.0.0 (BCU 0-5-8-13)
 
+### R176 batch fields apply on Enter or button click after confirmation
+
+### English
+
+- **Fix**: in both animation editors, the Add Start Frames / Add to Values / Trim fields only ran on a permanent focus loss, and pressing Enter produces the temporary focus-lost event these handlers ignored; the labels beside them were plain labels with no click handler. They are now real buttons: enter a value and press Enter, or click the adjacent button, and the existing confirmation popup appears; OK applies once, Cancel changes nothing. Buttons are disabled when no part is selected, and each apply remains one undo step.
+- **Shift Parts / speed**: Advanced editor **Shift Parts** now asks for confirmation on Enter or click (previously the button applied immediately and Enter did nothing). The **speed %** field also accepts Enter for its existing confirmation while leaving the field still works, without double prompts.
+- Batch mutations now use shared `AnimBatchOps` helpers; existing frame, selection and startup-key rules are unchanged. No new localization keys, no animation or save-format changes; version remains 1.0.0.0.
+- Verification: YunaSmoke13 **69/69** (batch helper behavior plus button-type and method checks), YunaConfigPreserveCheck **PASS**, YunaJoglProbe **18/18**, LoadAll **864/864**. JAR 3,327,958 bytes, SHA-256 `9C0FF1B119227349CFA53794EFA3A0D69D8A2520F3AB6D918C00E9D603ADA1A2`.
+
+### 繁體中文
+
+- **修正**：兩個動畫編輯器的「加起始幀／加數值／裁切」原本只綁在永久失焦事件，而按 Enter 產生的是臨時失焦事件、會被處理函式忽略；旁邊看似按鈕的標籤其實沒有點擊監聽。現在三者都是真正的按鈕：輸入數值後按 Enter，或直接點擊旁邊按鈕，就會跳出原本的確認彈窗，按確認套用一次、取消不改動。未選取部件時按鈕停用；每次套用仍是一筆 undo。
+- **平移部件／速度**：進階編輯器的「平移部件」現在按 Enter 或點擊按鈕都會先確認再套用（原本按鈕立即套用、Enter 無效）。「速度 %」欄位按 Enter 也可觸發原本的確認，離開欄位照常套用且不會重複彈窗。
+- 批次運算改由 `AnimBatchOps` 共用；既有影格、選取範圍與起始鍵規則不變。未新增語言 key，未改動畫或存檔格式；版本維持 1.0.0.0。
+- 驗證：YunaSmoke13 **69/69**（批次 helper 行為與按鈕型別／方法檢查）、YunaConfigPreserveCheck **PASS**、YunaJoglProbe **18/18**、LoadAll **864/864**。JAR 3,327,958 bytes，SHA-256 `9C0FF1B119227349CFA53794EFA3A0D69D8A2520F3AB6D918C00E9D603ADA1A2`。
+
 ### R175 range-only timeline extend/shorten + wrap-safe timeline toolbar
 
 ### English
