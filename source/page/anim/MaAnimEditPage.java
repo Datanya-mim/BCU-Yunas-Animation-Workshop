@@ -135,6 +135,7 @@ implements AbEditPage {
     private final JBTN rangeclear = new JBTN(0, "rangeclear");
     private final JBTN animReverse = new JBTN(0, "animreverse");
     private final JBTN animUnroll = new JBTN(0, "animunroll");
+    private final JBTN animCollapse = new JBTN(0, "animcollapse");
     private final JTG lmul = new JTG(0, "setspeed");
     private final JTF tmul = new JTF();
     private final EditHead aep;
@@ -339,9 +340,20 @@ implements AbEditPage {
         this.dragPart = part;
         this.dragCode = code;
         this.dragStart = p;
-        this.dragStartVal = ent.ent[part.ints[0]].getValRaw(code);
         this.dragFrame = EditHead.dragKeyFrame(ent.ind(), ent.len(),
                 CommonStatic.getConfig().animDragWrap);
+        /*
+         * Start from the raw keyframe value of this track, not from EPart.getValRaw: the latter
+         * returns the final rendered value (base angle/position added, scale multiplied by the
+         * model base scale and rounded). Using it as the keyframe baseline made the first drag
+         * jump by the base transform, and every following drag jump again (the recording showed
+         * 594 -> 1281 -> 2760 -> 5954). AnimTimeTools.rawValueAt replays the same wrap/repeat and
+         * interpolation rules as the preview, so the keyframe under the cursor starts at the
+         * value the user actually sees.
+         */
+        common.util.anim.MaModel mm = this.maet.anim == null ? null : this.maet.anim.mamodel;
+        this.dragStartVal = AnimTimeTools.rawValueAt(this.maet.ma, part,
+                (float)this.dragFrame, mm);
     }
 
     private void dragUpdate(MouseEvent e) {
@@ -366,10 +378,17 @@ implements AbEditPage {
         } else if (this.dragCode == 10) {
             val += (float)dy * 3.0f * mult / siz;
         } else if (this.dragCode == 11) {
-            int ox = (int)(-AnimBox.ori.x);
-            int oy = (int)(-AnimBox.ori.y);
-            double a0 = Math.atan2(this.dragStart.y - oy, this.dragStart.x - ox);
-            double a1 = Math.atan2(e.getY() - oy, e.getX() - ox);
+            /*
+             * The preview draws world (0,0) at (canvasW/2 - ori.x, canvasH*3/4 - ori.y): the
+             * canvas centre translate happens before the -AnimBox.ori translate. Rotating around
+             * (-ori.x, -ori.y) alone measured the mouse angle around the canvas corner instead of
+             * the animation origin, so the angle delta was unrelated to the drag.
+             */
+            java.awt.Component cv = (java.awt.Component)(Object)this.ab;
+            float pcx = cv.getWidth() / 2.0f - AnimBox.ori.x;
+            float pcy = cv.getHeight() * 0.75f - AnimBox.ori.y;
+            double a0 = Math.atan2(this.dragStart.y - pcy, this.dragStart.x - pcx);
+            double a1 = Math.atan2(e.getY() - pcy, e.getX() - pcx);
             int unit = 3600;
             if (this.maet.anim != null && this.maet.anim.mamodel != null) {
                 unit = this.maet.anim.mamodel.ints[1];
@@ -385,10 +404,18 @@ implements AbEditPage {
 
     private void setKeyValue(Part part, int frame, int value, boolean snap) {
         int v = snap ? Math.round((float)value / 10.0f) * 10 : value;
+        /*
+         * The keyframe table, the timeline and dragFrame all use effective frames
+         * (moves[r][0] - part.off). Part.moves stores raw frames, which differ while Part.off is
+         * non-zero (loop=-1 tracks loaded with a non-zero first frame are normalised to raw 0 and
+         * a negative off), so convert before searching/inserting. Without this an edit at frame
+         * 337 on such a track created a key at effective 337 - off and jumped the target row.
+         */
+        int rawFrame = AnimTimeTools.rawFrameFor(part, frame);
         int idx = -1;
         int i = 0;
         while (i < part.n) {
-            if (part.moves[i][0] == frame) {
+            if (part.moves[i][0] == rawFrame) {
                 idx = i;
                 break;
             }
@@ -401,7 +428,7 @@ implements AbEditPage {
             part.moves[idx][1] = v;
         } else {
             int pos = 0;
-            while (pos < part.n && part.moves[pos][0] < frame) {
+            while (pos < part.n && part.moves[pos][0] < rawFrame) {
                 ++pos;
             }
             int ez = 1;
@@ -412,7 +439,7 @@ implements AbEditPage {
             }
             int[][] nm = new int[part.n + 1][];
             System.arraycopy(part.moves, 0, nm, 0, pos);
-            nm[pos] = new int[]{frame, v, ez, ep};
+            nm[pos] = new int[]{rawFrame, v, ez, ep};
             System.arraycopy(part.moves, pos, nm, pos + 1, part.n - pos);
             part.moves = nm;
             ++part.n;
@@ -423,6 +450,53 @@ implements AbEditPage {
             ma.validate();
         }
         this.callBack(null);
+        this.revealTarget(part, frame);
+    }
+
+    /**
+     * Right-drag inserts an intermediate keyframe or edits the keyframe at the current frame.
+     * The user asked the right-hand work area to jump to the target: select the edited part row
+     * and the keyframe row at the target frame (scrolling both tables) as soon as the key is
+     * created or changed. This is also what makes the "Part frame" / keyframe table agree with
+     * the preview while dragging.
+     */
+    private void revealTarget(Part part, int effFrame) {
+        if (part == null || this.maet.ma == null || this.maet.ma.parts == null)
+            return;
+        int pi = -1;
+        int plim = Math.min(this.maet.ma.n, this.maet.ma.parts.length);
+        for (int i = 0; i < plim; ++i) {
+            if (this.maet.ma.parts[i] == part) {
+                pi = i;
+                break;
+            }
+        }
+        if (pi >= 0 && this.maet.getSelectedRow() != pi) {
+            final int partRow = pi;
+            this.change(0, x -> {
+                this.maet.setRowSelectionInterval(partRow, partRow);
+                this.maet.scrollRectToVisible(this.maet.getCellRect(partRow, 0, true));
+                this.setC(partRow);
+            });
+        }
+        Part cur = this.mpet.part;
+        if (cur == null)
+            return;
+        int row = -1;
+        int lim = Math.min(cur.n, cur.moves.length);
+        for (int r = 0; r < lim; ++r) {
+            if (cur.moves[r] != null && cur.moves[r][0] - cur.off == effFrame) {
+                row = r;
+                break;
+            }
+        }
+        if (row < 0)
+            return;
+        if (this.mpet.getSelectedRow() != row) {
+            this.mpet.setRowSelectionInterval(row, row);
+        }
+        this.setD(row);
+        this.mpet.scrollRectToVisible(this.mpet.getCellRect(row, 0, true));
     }
 
     @Override
@@ -804,6 +878,39 @@ implements AbEditPage {
         return converted;
     }
 
+    /**
+     * Opposite of {@link #applyUnroll}: converts finite-loop tracks (loop != -1) to loop=-1.
+     * When part rows are selected only those tracks are converted, otherwise the whole animation.
+     * Clean repeated keyframes produced by "Unroll -1" are folded back to one cycle. Returns the
+     * number of converted tracks; 0 when nothing changed.
+     */
+    public int applyCollapseLoop() {
+        if (AnimProductionMode.vanilla()) {
+            return 0;
+        }
+        AnimCE ac = this.maet.anim;
+        MaAnim ma = this.maet.ma;
+        if (ac == null || ma == null) {
+            return 0;
+        }
+        int[] rows = this.maet.getSelectedRows();
+        if (AnimTimeTools.countFiniteLoops(ma, rows) <= 0) {
+            return 0;
+        }
+        this.change(true);
+        int converted = AnimTimeTools.collapseLoopsToMinus1(ma, rows, ac.mamodel);
+        if (converted <= 0) {
+            this.change(false);
+            return 0;
+        }
+        ac.unSave("maanim finite loop to -1");
+        this.callBack(null);
+        this.change(false);
+        this.setB(ac, this.jlt.getSelectedIndex());
+        SwingUtilities.invokeLater(this::syncTimelineDialog);
+        return converted;
+    }
+
     private boolean hasKeyframes(MaAnim ma) {
         if (ma == null || ma.parts == null) {
             return false;
@@ -882,6 +989,28 @@ implements AbEditPage {
         }
     }
 
+    private void onAnimCollapse() {
+        if (AnimProductionMode.vanilla()) {
+            return;
+        }
+        MaAnim ma = this.maet.ma;
+        if (ma == null) {
+            return;
+        }
+        String title = Page.get(0, "animcollapse");
+        if (AnimTimeTools.countFiniteLoops(ma, this.maet.getSelectedRows()) <= 0) {
+            Opts.pop(Page.get(0, "animcollapsenone"), title);
+            return;
+        }
+        try {
+            if (this.applyCollapseLoop() <= 0) {
+                Opts.pop(Page.get(0, "animcollapsenone"), title);
+            }
+        } catch (Throwable t) {
+            Opts.pop(String.valueOf(t), title);
+        }
+    }
+
     /** Accessors used by the headless UI checks. */
     public JButton reverseButtonForTest() {
         return this.animReverse;
@@ -889,6 +1018,10 @@ implements AbEditPage {
 
     public JButton unrollButtonForTest() {
         return this.animUnroll;
+    }
+
+    public JButton collapseButtonForTest() {
+        return this.animCollapse;
     }
 
     public JButton clearRangeButtonForTest() {
@@ -960,6 +1093,7 @@ implements AbEditPage {
         MaAnimEditPage.set(this.animExport, x, y, 1200, 880, 200, 50);
         MaAnimEditPage.set(this.animReverse, x, y, 1200, 940, 200, 50);
         MaAnimEditPage.set(this.animUnroll, x, y, 1200, 1000, 200, 50);
+        MaAnimEditPage.set(this.animCollapse, x, y, 1200, 1060, 200, 50);
         MaAnimEditPage.set(this.camres, x, y, 350, 0, 200, 50);
         MaAnimEditPage.set(this.zomres, x, y, 560, 0, 200, 50);
         MaAnimEditPage.set(this.range, x, y, 762, 0, 80, 50);
@@ -1062,6 +1196,7 @@ implements AbEditPage {
         this.easevis.setEnabled(this.maet.ma != null);
         this.animReverse.setEnabled(this.maet.ma != null);
         this.animUnroll.setEnabled(this.maet.ma != null);
+        this.animCollapse.setEnabled(this.maet.ma != null);
         this.syncTimelineDialog();
         this.sb.paint(this.sb.getGraphics());
         this.ab.draw();
@@ -1233,6 +1368,7 @@ implements AbEditPage {
         this.animExport.setLnr(e -> this.openExportDialog());
         this.animReverse.addActionListener(a -> this.onAnimReverse());
         this.animUnroll.addActionListener(a -> this.onAnimUnroll());
+        this.animCollapse.addActionListener(a -> this.onAnimCollapse());
         this.camres.setLnr(x -> {
             AnimBox.ori.x = 0.0f;
             AnimBox.ori.y = 0.0f;
@@ -1553,6 +1689,7 @@ implements AbEditPage {
         this.vanillaApplied = vanilla;
         java.awt.Component[] forkTools = new java.awt.Component[]{
                 this.timeline, this.tlopen, this.easevis, this.animExport, this.animReverse, this.animUnroll, this.advs,
+                this.animCollapse,
                 this.polish, this.merge, this.addfs, this.jstfs,
                 this.addvs, this.jstvs, this.trimfs, this.jtrim,
                 this.range, this.jrange, this.autorange, this.rangeclear, this.jthr,
@@ -1582,6 +1719,8 @@ implements AbEditPage {
         this.add(this.animUnroll);
         this.animReverse.setEnabled(false);
         this.animUnroll.setEnabled(false);
+        this.add(this.animCollapse);
+        this.animCollapse.setEnabled(false);
         this.add(this.aep);
         this.add(this.back);
         this.add(this.camres);
@@ -1662,6 +1801,7 @@ implements AbEditPage {
         AnimTip.set(this.animExport, "tip_animexport");
         AnimTip.set(this.animReverse, "tip_animreverse");
         AnimTip.set(this.animUnroll, "tip_animunroll");
+        AnimTip.set(this.animCollapse, "tip_animcollapse");
         AnimTip.set(this.addp, "tip_addp");
         AnimTip.set(this.remp, "tip_remp");
         AnimTip.set(this.advs, "tip_advs");
@@ -1778,6 +1918,7 @@ implements AbEditPage {
             MaAnim anim = ac == null || ind < 0 ? null : ac.getMaAnim(((AnimU.UType[])ac.types)[ind]);
             this.animReverse.setEnabled(anim != null);
             this.animUnroll.setEnabled(anim != null);
+            this.animCollapse.setEnabled(anim != null);
             this.addp.setEnabled(anim != null);
             this.adda.setEnabled(this.curAnim != null
                     && this.curAnim.id != null

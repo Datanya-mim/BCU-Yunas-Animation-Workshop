@@ -14,6 +14,14 @@
  *                     keys are duplicated/unsorted are baked from the actual loop=-1 phase.
  *                     This fixes the HTML tool's wrong phase for negative first frames and
  *                     its loss of the extra Part header columns/names.
+ * collapseLoopsToMinus1(): finite loop tracks (loop != -1) are converted to loop=-1. Tracks
+ *                     whose keys are a clean repetition of one cycle (for example the result of
+ *                     unrollLoopMinus1) are folded back to the first cycle so the played values
+ *                     over the original duration stay identical.
+ * rawValueAt():      raw keyframe value of a track at an effective frame, using the same wrap,
+ *                     repeat and interpolation rules as MaAnim.update/Part.update. Right-drag
+ *                     editing must use this instead of EPart.getValRaw (which returns the final
+ *                     transformed EPart value and therefore jumps when a base transform exists).
  *
  * Only keyframe frames/values/eases are rewritten; no model, image cut or other animation
  * track is touched. Callers record AnimCE.unSave() and refresh the editor afterwards.
@@ -297,6 +305,321 @@ public final class AnimTimeTools {
                     && ma.parts[i].ints[2] == -1)
                 ++c;
         return c;
+    }
+
+    /**
+     * Converts an effective frame (what the keyframe table, timeline and dragFrame use:
+     * moves[r][0] - part.off) to the raw frame stored in Part.moves.
+     */
+    public static int rawFrameFor(Part p, int effFrame) {
+        return effFrame + (p == null ? 0 : p.off);
+    }
+
+    /**
+     * Number of finite-loop tracks (loop != -1) in the supplied part rows (all tracks when
+     * partRows is null or empty).
+     */
+    public static int countFiniteLoops(MaAnim ma, int[] partRows) {
+        if (ma == null || ma.parts == null)
+            return 0;
+        int plen = Math.min(ma.n, ma.parts.length);
+        boolean[] target = new boolean[plen];
+        if (partRows == null || partRows.length == 0) {
+            for (int i = 0; i < plen; ++i)
+                target[i] = true;
+        } else {
+            for (int r : partRows)
+                if (r >= 0 && r < plen)
+                    target[r] = true;
+        }
+        int c = 0;
+        for (int i = 0; i < plen; ++i) {
+            Part p = ma.parts[i];
+            if (target[i] && p != null && p.ints != null && p.ints.length > 2 && p.ints[2] != -1)
+                ++c;
+        }
+        return c;
+    }
+
+    /**
+     * Opposite of {@link #unrollLoopMinus1}: converts finite-loop tracks (loop != -1) to
+     * loop=-1. When partRows is null/empty every finite track of the animation is converted;
+     * otherwise only the listed part rows. For loop=1 tracks whose keyframes are a clean
+     * repetition of one cycle (e.g. produced by unrollLoopMinus1) the repeated cycles are
+     * collapsed back to the first cycle; the played values over the original duration are
+     * verified to be identical before the shorter key list is accepted. Other tracks keep all
+     * keyframes and only their loop value changes. Extra header columns/names and all other
+     * tracks are untouched. Returns the number of converted tracks (0 when there is none).
+     */
+    public static int collapseLoopsToMinus1(MaAnim ma, int[] partRows, MaModel model) {
+        if (ma == null || ma.parts == null || ma.n <= 0)
+            return 0;
+        ma.validate();
+        int plen = Math.min(ma.n, ma.parts.length);
+        boolean[] target = new boolean[plen];
+        if (partRows == null || partRows.length == 0) {
+            for (int i = 0; i < plen; ++i)
+                target[i] = true;
+        } else {
+            for (int r : partRows)
+                if (r >= 0 && r < plen)
+                    target[r] = true;
+        }
+        Part[] out = ma.parts.clone();
+        int converted = 0;
+        for (int i = 0; i < plen; ++i) {
+            Part p = ma.parts[i];
+            if (!target[i] || p == null || p.ints == null || p.ints.length < 3 || p.ints[2] == -1)
+                continue;
+            Part np = p.ints[2] == 1 ? collapseOneCycle(ma, p, model) : null;
+            if (np == null) {
+                np = p.clone();
+                np.ints[2] = -1;
+                np.validate();
+            }
+            out[i] = np;
+            ++converted;
+        }
+        if (converted == 0)
+            return 0;
+        ma.parts = out;
+        ma.n = out.length;
+        ma.validate();
+        return converted;
+    }
+
+    /** Tries to fold an unrolled loop=1 track back to one loop=-1 cycle; null when not clean. */
+    private static Part collapseOneCycle(MaAnim ma, Part p, MaModel model) {
+        int lim = p.moves == null ? 0 : Math.min(p.n, p.moves.length);
+        if (lim < 3 || p.moves[0] == null || p.moves[lim - 1] == null)
+            return null;
+        int firstEff = p.moves[0][0] - p.off;
+        int L = p.moves[lim - 1][0] - p.off;
+        if (firstEff != 0 || L <= 0)
+            return null;
+        for (int ci = 1; ci < lim - 1; ++ci) {
+            int[] seam = p.moves[ci];
+            if (seam == null)
+                continue;
+            int P = seam[0] - p.off;
+            if (P <= 0 || P >= L || !sameKey(p.moves[0], seam))
+                continue;
+            if (!cleanPeriodic(p, lim, P, L))
+                continue;
+            int[][] kept = new int[ci + 1][];
+            for (int j = 0; j <= ci; ++j) {
+                if (p.moves[j] == null)
+                    return null;
+                kept[j] = p.moves[j].clone();
+            }
+            Part cand = p.clone();
+            cand.moves = kept;
+            cand.n = kept.length;
+            cand.ints[2] = -1;
+            cand.validate();
+            /* The structural test above guarantees repeatable keys; sample the played values for
+             * the whole original duration (including a truncated final cycle) before trimming. */
+            boolean same = true;
+            for (int f = 0; f <= L; ++f) {
+                float before = rawValueAt(ma, p, f, model);
+                float after = rawValueAt(ma, cand, f, model);
+                if (Float.compare(before, after) != 0) {
+                    same = false;
+                    break;
+                }
+            }
+            if (same)
+                return cand;
+        }
+        return null;
+    }
+
+    /**
+     * Checks that all keys after the first cycle repeat the keys of the first cycle (the final
+     * key at L may be the truncated-cycle pin and is covered by the value sampling instead).
+     */
+    private static boolean cleanPeriodic(Part p, int lim, int P, int L) {
+        java.util.HashMap<Integer, int[]> first = new java.util.HashMap<Integer, int[]>();
+        for (int i = 1; i < lim; ++i) {
+            int[] mv = p.moves[i];
+            if (mv == null)
+                return false;
+            int eff = mv[0] - p.off;
+            if (eff > 0 && eff < P)
+                first.put(Integer.valueOf(eff), mv);
+        }
+        /* every cycle boundary before the end must carry the first key (the loop seam) */
+        for (long base = P; base < L; base += P)
+            if (!hasKeyAt(p, lim, (int)base, p.moves[0]))
+                return false;
+        for (int i = 1; i < lim; ++i) {
+            int[] mv = p.moves[i];
+            int eff = mv[0] - p.off;
+            if (eff <= P)
+                continue;
+            int rem = eff % P;
+            int[] base = rem == 0 ? p.moves[0] : first.get(Integer.valueOf(rem));
+            boolean matches = base != null && sameKey(base, mv);
+            if (!matches && eff != L)
+                return false;
+        }
+        /* every first-cycle key must appear in each later full/partial cycle before the end */
+        for (java.util.Map.Entry<Integer, int[]> en : first.entrySet()) {
+            int rem = en.getKey().intValue();
+            for (long f = (long)P + rem; f < L; f += P)
+                if (!hasKeyAt(p, lim, (int)f, en.getValue()))
+                    return false;
+        }
+        return true;
+    }
+
+    private static boolean hasKeyAt(Part p, int lim, int effFrame, int[] like) {
+        int raw = effFrame + p.off;
+        for (int i = 0; i < lim; ++i) {
+            int[] mv = p.moves[i];
+            if (mv != null && mv[0] == raw)
+                return sameKey(mv, like);
+        }
+        return false;
+    }
+
+    /** Two keyframes carry the same playback content (frame ignored). */
+    private static boolean sameKey(int[] a, int[] b) {
+        if (a == null || b == null || a == b)
+            return a == b;
+        if (a.length < 2 || b.length < 2 || a[1] != b[1])
+            return false;
+        int ea = a.length > 2 ? a[2] : 0;
+        int eb = b.length > 2 ? b[2] : 0;
+        if (ea != eb)
+            return false;
+        int pa = a.length > 3 ? a[3] : 0;
+        int pb = b.length > 3 ? b[3] : 0;
+        return pa == pb;
+    }
+
+    /**
+     * Raw modifier value of a track at an effective global frame. Replicates the wrap/repeat
+     * mapping of MaAnim.update (rotate=true, as used by EAnimD.setTime/update in the editors) and
+     * the interpolation/rounding of Part.update. Returns the value that belongs in a keyframe,
+     * never the final EPart value (base angle/position/scale and the model global scale are not
+     * applied here). Falls back to the model default before the first key of a track.
+     */
+    public static float rawValueAt(MaAnim ma, Part p, float effFrame, MaModel model) {
+        if (p == null || p.ints == null || p.ints.length < 2)
+            return 0.0f;
+        int mod = p.ints[1];
+        int lim = p.moves == null ? 0 : Math.min(p.n, p.moves.length);
+        if (lim <= 0 || p.moves[0] == null)
+            return defaultRawValue(mod, model);
+        int loop = p.ints.length > 2 ? p.ints[2] : 1;
+        int smax = p.max;
+        int fir = p.fir;
+        int lmax = smax - fir;
+        int mf = loop == -1 ? smax : (ma == null ? smax + 1 : ma.max + 1);
+        float frame = mf == 0 ? 0.0f : (effFrame + (float)p.off) % (float)mf;
+        if (loop > 0 && lmax != 0) {
+            if (frame > (float)(fir + loop * lmax))
+                return lastValue(p, lim, mod, model);
+            if (frame > (float)fir) {
+                frame = frame < (float)(fir + loop * lmax)
+                        ? (float)fir + (frame - (float)fir) % (float)lmax
+                        : (float)smax;
+            }
+        }
+        if (frame < (float)p.moves[0][0])
+            return defaultRawValue(mod, model);
+        for (int i = 0; i < lim; ++i) {
+            int[] mv = p.moves[i];
+            if (mv == null)
+                continue;
+            if (frame == (float)mv[0])
+                return mv[1];
+            if (i < lim - 1 && p.moves[i + 1] != null
+                    && frame > (float)mv[0] && frame < (float)p.moves[i + 1][0]) {
+                if (mod > 1)
+                    return interpolateAt(p, i, frame);
+                if (mod == 0)
+                    return mv[1];
+                break;
+            }
+        }
+        int[] last = p.moves[lim - 1];
+        if (last != null && frame > (float)last[0])
+            return last[1];
+        return defaultRawValue(mod, model);
+    }
+
+    private static float lastValue(Part p, int lim, int mod, MaModel model) {
+        int[] last = p.moves[lim - 1];
+        return last == null ? defaultRawValue(mod, model) : last[1];
+    }
+
+    /** Raw value that reproduces the untouched EPart default pose when no key applies. */
+    private static float defaultRawValue(int mod, MaModel model) {
+        if (mod == 8 || mod == 9 || mod == 10 || mod == 53) {
+            if (model != null && model.ints != null && model.ints.length > 0 && model.ints[0] != 0)
+                return model.ints[0];
+            return 1000.0f;
+        }
+        if (mod == 12) {
+            if (model != null && model.ints != null && model.ints.length > 2 && model.ints[2] != 0)
+                return model.ints[2];
+            return 1000.0f;
+        }
+        return 0.0f;
+    }
+
+    /**
+     * Same arithmetic as Part.update for an interpolated frame (float frame included), with the
+     * final cast to int done exactly like Part.update.
+     */
+    private static float interpolateAt(Part p, int i, float frame) {
+        int[] a = p.moves[i];
+        int[] b = p.moves[i + 1];
+        int mod = p.ints[1];
+        int f0 = a[0], v0 = a[1], f1 = b[0], v1 = b[1];
+        float realFrame = frame;
+        if (f1 - f0 == 1)
+            realFrame = (int)frame;
+        float raw = (realFrame - (float)f0) / (float)(f1 - f0);
+        int et = a[2];
+        int param = a[3];
+        float ti;
+        if (mod == 13 || mod == 14) {
+            ti = 0.0f;
+        } else if (et == 1) {
+            if (param == 0)
+                ti = 0.0f;
+            else
+                ti = (float)(Math.floor((double)raw * (double)param) / (double)param);
+        } else if (et == 0) {
+            ti = raw;
+        } else if (et == 2) {
+            ti = raw;
+            float power = param != 0 ? (float)param : 1.0f;
+            float clamp = Math.min(1.0f, Math.max(0.0f, ti));
+            float factor = power >= 0.0f
+                    ? (float)(1.0 - Math.sqrt(1.0 - Math.pow(clamp, power)))
+                    : (float)Math.sqrt(1.0 - Math.pow(1.0 - (double)clamp, -power));
+            if (!Float.isNaN(factor))
+                ti = factor;
+        } else if (et == 3) {
+            return ease3(p, i, realFrame);
+        } else if (et == 4) {
+            ti = raw;
+            if (param > 0)
+                ti = (float)(1.0 - Math.cos((double)ti * Math.PI / 2.0));
+            else if (param < 0)
+                ti = (float)Math.sin((double)ti * Math.PI / 2.0);
+            else
+                ti = (float)((1.0 - Math.cos((double)ti * Math.PI)) / 2.0);
+        } else {
+            ti = 1.0f;
+        }
+        if ((mod == 2 || mod == 4 || mod == 5) && v1 < v0)
+            return (float)Math.ceil((float)(v1 - v0) * ti + (float)v0);
+        return (float)(v0 + (int)((float)(v1 - v0) * ti));
     }
 
     // ------------------------------------------------------------------ reverse: merge/analytic

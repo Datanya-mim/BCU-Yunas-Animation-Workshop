@@ -2,6 +2,22 @@
 
 ## 1.0.0.0 (BCU 0-5-8-13)
 
+### R181 animation editor right-drag fix, target reveal and finite loop → -1
+
+### English
+
+- **Fix**: right-dragging angle/size in the Animation and Advanced editors no longer jumps. The drag now starts from the raw keyframe value (`AnimTimeTools.rawValueAt`, replaying wrap/repeat/interpolation) instead of the rendered `EPart` value, rotates around the preview origin `(w/2, 3h/4)` and maps effective frames to raw frames for tracks with a non-zero `Part.off`. Left-drag, wheel, Ctrl/Shift and undo behave as before.
+- **New**: after right-drag inserts an intermediate keyframe or edits the current frame, the right-hand keyframe table selects and scrolls to the target row (and the part row when needed).
+- **New**: **Finite → -1** button below **Unroll -1** converts finite loops (`loop≠-1`) to `loop=-1`, optionally scoped to selected part rows. Clean repeated cycles produced by Unroll -1 are folded back to one cycle only after verifying identical played values over the full expansion; other tracks keep all keys. Undoable; disabled in original-animation mode; 3 new locale keys in 10 languages.
+- Verification: YunaSmoke13 **70/70**, YunaR181Probe **24/24**, YunaConfigPreserveCheck **PASS**, LoadAll **864/864**. YunaJoglProbe could not start because this desktop's OpenGL configuration fails at `GLCanvas` creation (`GLException: Unable to determine GraphicsConfiguration`); the unmodified R177 JAR fails identically in this environment, so this is not caused by the editor changes. JAR 3,335,055 bytes, SHA-256 `51E6F962DD7CEAD6962EF9A46F1566EA6FBE4B704C171239BDEBA7A1F97E2B44`.
+
+### 繁體中文
+
+- **修正**：動畫與進階編輯器右鍵拖曳角度／大小不再跳值。拖曳改以原始關鍵影格值為基準（`AnimTimeTools.rawValueAt`，重播 wrap/repeat/interpolation），不再使用渲染後的 `EPart` 值；角度改以預覽原點 `(w/2, 3h/4)` 計算，並為 `Part.off` 非零的軌道把有效影格換算成原始影格。左鍵拖曳、滾輪、Ctrl／Shift 與復原行為不變。
+- **新增**：右鍵拖曳插入中間幀或修改目前影格後，右側關鍵影格表會自動選取並捲動到目標列（需要時同時選取部件列）。
+- **新增**：時間軸在「展開 -1」下方新增「有限 → -1」，把有限循環（`loop≠-1`）轉成 `loop=-1`，有選取部件列時只套用選取列。由「展開 -1」產生的乾淨重複週期會先逐幀驗證整個展開範圍的播放值完全相同，才收合回單一週期；其他軌道保留所有關鍵影格。可撤銷、原版動畫模式停用、10 語系新增 3 個 key。
+- 驗證：YunaSmoke13 **70/70**、YunaR181Probe **24/24**、YunaConfigPreserveCheck **PASS**、LoadAll **864/864**。YunaJoglProbe 因此桌面 OpenGL 設定於建立 `GLCanvas` 時失敗（`GLException: Unable to determine GraphicsConfiguration`）；未修改的 R177 JAR 在同環境同樣失敗，並非本次編輯器改動造成。JAR 3,335,055 bytes，SHA-256 `51E6F962DD7CEAD6962EF9A46F1566EA6FBE4B704C171239BDEBA7A1F97E2B44`。
+
 ### R177 robust animation rename/delete folder cleanup
 
 ### English

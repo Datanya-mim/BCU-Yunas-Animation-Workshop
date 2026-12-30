@@ -321,9 +321,17 @@ implements TreeCont {
         this.dragPart = part;
         this.dragCode = code;
         this.dragStart = p;
-        this.dragStartVal = ent.ent[part.ints[0]].getValRaw(code);
         this.dragFrame = EditHead.dragKeyFrame(ent.ind(), ent.len(),
                 CommonStatic.getConfig().animDragWrap);
+        /*
+         * Start from the raw keyframe value of the track (same wrap/repeat/interpolation rules as
+         * the preview), not EPart.getValRaw. getValRaw returns the rendered value with the base
+         * angle/position/scale already applied, so scale and angle jumped on every drag (and
+         * compounded between drags). See AnimTimeTools.rawValueAt.
+         */
+        common.util.anim.MaModel mm = this.mpet.anim == null ? null : this.mpet.anim.mamodel;
+        this.dragStartVal = AnimTimeTools.rawValueAt(this.mpet.ma, part,
+                (float)this.dragFrame, mm);
     }
 
     private void dragUpdate(MouseEvent e) {
@@ -348,10 +356,16 @@ implements TreeCont {
         } else if (this.dragCode == 10) {
             val += (float)dy * 3.0f * mult / siz;
         } else if (this.dragCode == 11) {
-            int ox = (int)(-AnimBox.ori.x);
-            int oy = (int)(-AnimBox.ori.y);
-            double a0 = Math.atan2(this.dragStart.y - oy, this.dragStart.x - ox);
-            double a1 = Math.atan2(e.getY() - oy, e.getX() - ox);
+            /*
+             * World (0,0) is drawn at (canvasW/2 - ori.x, canvasH*3/4 - ori.y) in preview-local
+             * coordinates; measuring around -ori alone put the rotation centre at the canvas
+             * corner and distorted the angle delta when the preview is not at (0,0).
+             */
+            java.awt.Component cv = (java.awt.Component)(Object)this.ab;
+            float pcx = cv.getWidth() / 2.0f - AnimBox.ori.x;
+            float pcy = cv.getHeight() * 0.75f - AnimBox.ori.y;
+            double a0 = Math.atan2(this.dragStart.y - pcy, this.dragStart.x - pcx);
+            double a1 = Math.atan2(e.getY() - pcy, e.getX() - pcx);
             int unit = 3600;
             if (this.mpet.anim != null && this.mpet.anim.mamodel != null) {
                 unit = this.mpet.anim.mamodel.ints[1];
@@ -366,10 +380,12 @@ implements TreeCont {
 
     private void setKeyValue(Part part, int frame, int value, boolean snap) {
         int v = snap ? Math.round((float)value / 10.0f) * 10 : value;
+        /* tables/timeline/dragFrame are effective frames; Part.moves stores raw frames. */
+        int rawFrame = AnimTimeTools.rawFrameFor(part, frame);
         int idx = -1;
         int i = 0;
         while (i < part.n) {
-            if (part.moves[i][0] == frame) {
+            if (part.moves[i][0] == rawFrame) {
                 idx = i;
                 break;
             }
@@ -382,7 +398,7 @@ implements TreeCont {
             part.moves[idx][1] = v;
         } else {
             int pos = 0;
-            while (pos < part.n && part.moves[pos][0] < frame) {
+            while (pos < part.n && part.moves[pos][0] < rawFrame) {
                 ++pos;
             }
             int ez = 1;
@@ -393,7 +409,7 @@ implements TreeCont {
             }
             int[][] nm = new int[part.n + 1][];
             System.arraycopy(part.moves, 0, nm, 0, pos);
-            nm[pos] = new int[]{frame, v, ez, ep};
+            nm[pos] = new int[]{rawFrame, v, ez, ep};
             System.arraycopy(part.moves, pos, nm, pos + 1, part.n - pos);
             part.moves = nm;
             ++part.n;
@@ -404,6 +420,51 @@ implements TreeCont {
             ma.validate();
         }
         this.callBack(null);
+        this.revealTarget(part, frame);
+    }
+
+    /**
+     * Right-drag inserted an intermediate key or edited the key at the current frame: reveal the
+     * target in the right-hand work area (select + scroll the part row and the keyframe row) so
+     * the edited frame is immediately visible instead of leaving the table on an older row.
+     */
+    private void revealTarget(Part part, int effFrame) {
+        if (part == null || this.maet.ma == null || this.maet.ma.parts == null)
+            return;
+        int pi = -1;
+        int plim = Math.min(this.maet.ma.n, this.maet.ma.parts.length);
+        for (int i = 0; i < plim; ++i) {
+            if (this.maet.ma.parts[i] == part) {
+                pi = i;
+                break;
+            }
+        }
+        if (pi >= 0 && this.maet.getSelectedRow() != pi) {
+            final int partRow = pi;
+            this.change(0, x -> {
+                this.maet.setRowSelectionInterval(partRow, partRow);
+                this.maet.scrollRectToVisible(this.maet.getCellRect(partRow, 0, true));
+                this.setC(partRow);
+            });
+        }
+        Part cur = this.mpet.part;
+        if (cur == null)
+            return;
+        int row = -1;
+        int lim = Math.min(cur.n, cur.moves.length);
+        for (int r = 0; r < lim; ++r) {
+            if (cur.moves[r] != null && cur.moves[r][0] - cur.off == effFrame) {
+                row = r;
+                break;
+            }
+        }
+        if (row < 0)
+            return;
+        if (this.mpet.getSelectedRow() != row) {
+            this.mpet.setRowSelectionInterval(row, row);
+        }
+        this.setD(row);
+        this.mpet.scrollRectToVisible(this.mpet.getCellRect(row, 0, true));
     }
 
     @Override
