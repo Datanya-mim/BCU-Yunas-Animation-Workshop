@@ -10,9 +10,11 @@ Why the name? I don't really know either. It was originally going to be Yuria's 
 For the record, no one on the dev team is named Yuna.
 This was made to make animation work easier for everyone—and to save you some hassle.
 
-Here's a quick rundown:
+Something:
 
-- **Animation Lab (currently, relatively speaking, maybe not much use)**: browse, search and play unit, enemy and workspace animations. It has frame stepping, speed and zoom controls, onion skin, bounds/axes, lint, compatibility checks and a simple profiler, plus PNG/GIF export.
+here'
+s
+- **Anim Lab (currently, relatively speaking, maybe not much use)**: browse, search and play unit, enemy and workspace animations. It has frame stepping, speed and zoom controls, onion skin, bounds/axes, lint, compatibility checks and a simple profiler, plus PNG/GIF export.
 - **Editors**: the Cut, Model, Animation and Advanced editors get a multi-track timeline, easing curves with live preview, keyframe copy/paste and nudging, drag-wrap, duplicate cleanup, undo/redo, playback speed and batch tools; the timeline can also scale only a selected time range by a multiplier (Shift+drag the ruler or type start/end frames, and later keys shift with it). Batch fields (Add Start Frames, Add to Values, Trim, Shift Parts, speed) now apply when you press Enter or click the adjacent button and confirm the popup. There are also settings for switching back to the vanilla animation tools, onion skin and drag-wrap. Icon mode switches to a white background automatically, with a button next to it if you want another colour. The animation editor also has whole-animation Reverse, loop=-1 → loop=1 Unroll, and a Clear button beside the range field.
 - **R181 editor updates**: right-drag angle/size starts from raw keyframes and the preview origin (no more jumps); right-drag inserts/edits auto-select and scroll the target keyframe row; new **Finite → -1** button converts finite loops to `loop=-1` and folds clean Unroll -1 cycles back to one cycle (undoable).
 - **R182 editor updates**: **Finite → -1** now pads/bakes every converted finite track into one full-length loop ending at the same frame (all parts share one period and stay in sync from the second cycle; no short-cycle folding); right-drag on half frames snaps to the previous integer by default, with an Animation Production setting for the next integer; right-pressing an existing keyframe immediately selects and scrolls to its row.
@@ -20,8 +22,8 @@ Here's a quick rundown:
 - **R187 imgcut editor update**: the Image Cut editor gains an **Advanced** subpage (auto-frame, dense repack, rebuild model, reframe keeping IDs), **ID ▲/▼** order buttons, sprite undo/redo and a three-column layout.
 - **R188 alpha threshold**: auto-frame and reframe accept an **alpha threshold (0–255, default 1)** and ignore pixels below it (0 counts every pixel; 1 ignores only fully transparent pixels).
 - **R188 JOGL fix**: previews now use a lightweight `GLJPanel` canvas with edge-clamped textures and lightweight mouse routing; this fixes JOGL mode not taking effect or freezing under window capture.
-- **Model branch copy**: in the Model editor, select a part and press **Copy branch** to duplicate it with all child parts and every related track in every animation state. Choose to insert the copy right after the original branch or append it at the end; indices, parent links and parent-property keyframes are remapped automatically, and the change is undoable.
-- **GPU previews and large animations**: with JOGL enabled, the animation/model editors and Animation Lab render through JOGL (onion skin, axis/bounds and the Lab's five backgrounds included); otherwise they fall back to the software canvas. Large workspace sprites are decoded once into a bounded cache and warmed in the background, and the preview Time cost overlay is a separate debug switch in Animation production settings. On Java 9+ the JAR automatically relaunches with the JOGL module exports. R188 fixes JOGL mode not taking effect or freezing under window capture: the canvas now uses `GLJPanel`, texture sampling is clamped at the edges, and lightweight preview mouse events are routed correctly.
+- **Mamodel branch copy**: in the Model editor, select a part and press **Copy branch** to duplicate it with all child parts and every related track in every animation state. Choose to insert the copy right after the original branch or append it at the end; indices, parent links and parent-property keyframes are remapped automatically, and the change is undoable.
+- **GPU previews and biiiig animations**: with JOGL enabled, the animation/model editors and Animation Lab render through JOGL (onion skin, axis/bounds and the Lab's five backgrounds included); otherwise they fall back to the software canvas. Large workspace sprites are decoded once into a bounded cache and warmed in the background, and the preview Time cost overlay is a separate debug switch in Animation production settings. On Java 9+ the JAR automatically relaunches with the JOGL module exports. R188 fixes JOGL mode not taking effect or freezing under window capture: the canvas now uses `GLJPanel`, texture sampling is clamped at the edges, and lightweight preview mouse events are routed correctly.
 - **Repair and checks**: fixes Black Sun's multi-hit animation names (like `maanim_attack1..9`), checks animation compatibility, and does lint and a data-pack health check.
 - **Way better export**: PNG/GIF output (one cycle or a custom range, with canvas size and auto-fit options); effect animations export too, and one-click cycle can batch the selected attack animations.
 
@@ -43,9 +45,10 @@ Yuna's Animation Workshop 是以 BCU 0-5-8-13 為底做的動畫工具版。差�
 事先説明，製作組并沒有一個叫尤娜的人
 製作這個是爲了方便大家做動畫，以及省得用
 
-我稍微介紹一下：
-- **實驗室（目前相對可能也許沒什麽屁用）**：瀏覽、搜尋與播放角色、敵人和 workspace 動畫。可以逐格、調速度和縮放，也有洋蔥皮、軸線／邊界、語意檢查、相容性檢查和簡單的效能測試，並支援 PNG／GIF 匯出。
-- **編輯器**：圖切、模型、動畫與進階編輯器加入多軌時間軸、Easing 曲線即時預覽、關鍵影格複製／貼上／微調、拖曳換幀折返、重複幀整理、復原／重做、播放速度和批次工具；時間軸也能只延長／縮短選取的一段時間區間（倍數）：Shift+拖曳尺標或輸入起訖幀，之後的關鍵影格整體平移；批次欄位（加起始幀／加數值／裁切／平移部件／速度）現在可輸入數值後按 Enter 或點擊旁邊按鈕，在彈窗確認後套用；另外提供原版動畫工具開關、洋蔥皮與拖曳換幀設定。圖標模式會自動用白色背景，旁邊的按鈕可以改成其他顏色。動畫編輯器也新增整段倒放、loop=-1 → loop=1 展開，以及射程欄旁的清空按鈕。
+来说：
+有这些：
+- **矢驗室（目前相對可能也許沒什麽屁用）**：瀏覽、搜尋與播放角色、敵人和 workspace 動畫。可以逐格、調速度和縮放，也有洋蔥皮、軸線／邊界、語意檢查、相容性檢查和簡單的效能測試，並支援 PNG／GIF 匯出。
+- **編輯棄**：圖切、模型、動畫與進階編輯器加入多軌時間軸、Easing 曲線即時預覽、關鍵影格複製／貼上／微調、拖曳換幀折返、重複幀整理、復原／重做、播放速度和批次工具；時間軸也能只延長／縮短選取的一段時間區間（倍數）：Shift+拖曳尺標或輸入起訖幀，之後的關鍵影格整體平移；批次欄位（加起始幀／加數值／裁切／平移部件／速度）現在可輸入數值後按 Enter 或點擊旁邊按鈕，在彈窗確認後套用；另外提供原版動畫工具開關、洋蔥皮與拖曳換幀設定。圖標模式會自動用白色背景，旁邊的按鈕可以改成其他顏色。動畫編輯器也新增整段倒放、loop=-1 → loop=1 展開，以及射程欄旁的清空按鈕。
 - **R181 編輯器更新**：右鍵調角度／大小改以原始關鍵影格與預覽原點計算，不再跳值；右鍵插入或修改幀後自動選取並捲動右側目標列；新增「有限 → -1」可把有限循環轉成 `loop=-1`，並把乾淨的「展開 -1」重複週期收合回單一週期（可撤銷）。
 - **R182 編輯器更新**：「有限 → -1」現在會把每條轉換的有限軌道補齊／烘焙成同一個結尾畫格的全長循環（所有部件共用同一週期，第二輪起同步；不再收合短週期）；右鍵拖曳在小數／半幀上預設取上一個整數幀，「動畫製作」設定可改取下一個整數幀；右鍵按下既有關鍵幀會立即選取並捲動到右側該列。
 - **R183 編輯器更新**：新增「首尾同值」按鈕（位於「有限 → -1」下方），把選取部件軌道（未選取列時為全部軌道）第一個關鍵幀的數值複製到最後一個關鍵幀；保留影格位置、Easing 等欄位，可撤銷；少於兩個關鍵幀或首尾已相同則略過。
