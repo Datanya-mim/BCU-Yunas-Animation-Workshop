@@ -10,7 +10,7 @@ Why the name? I don't really know either. It was originally going to be Yuria's 
 For the record, no one on the dev team is named Yuna.
 This was made to make animation work easier for everyone—and to save you some hassle.
 
-Here's a quick rundown:
+Something:
 
 - **Animation Lab (currently, relatively speaking, maybe not much use)**: browse, search and play unit, enemy and workspace animations. It has frame stepping, speed and zoom controls, onion skin, bounds/axes, lint, compatibility checks and a simple profiler, plus PNG/GIF export.
 - **Editors**: the Cut, Model, Animation and Advanced editors get a multi-track timeline, easing curves with live preview, keyframe copy/paste and nudging, drag-wrap, duplicate cleanup, undo/redo, playback speed and batch tools. There are also settings for switching back to the vanilla animation tools, onion skin and drag-wrap. Icon mode switches to a white background automatically, with a button next to it if you want another colour. The animation editor also has whole-animation Reverse, loop=-1 → loop=1 Unroll, and a Clear button beside the range field.
