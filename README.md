@@ -11,11 +11,12 @@ For the record, no one on the dev team is named Yuna.
 This was made to make animation work easier for everyone—and to save you some hassle.
 
 Something:
-
-- **Animation Lab (currently, relatively speaking, maybe not much use)**: browse, search and play unit, enemy and workspace animations. It has frame stepping, speed and zoom controls, onion skin, bounds/axes, lint, compatibility checks and a simple profiler, plus PNG/GIF export.
+here'
+s
+- **Anim Lab (currently, relatively speaking, maybe not much use)**: browse, search and play unit, enemy and workspace animations. It has frame stepping, speed and zoom controls, onion skin, bounds/axes, lint, compatibility checks and a simple profiler, plus PNG/GIF export.
 - **Editors**: the Cut, Model, Animation and Advanced editors get a multi-track timeline, easing curves with live preview, keyframe copy/paste and nudging, drag-wrap, duplicate cleanup, undo/redo, playback speed and batch tools. There are also settings for switching back to the vanilla animation tools, onion skin and drag-wrap. Icon mode switches to a white background automatically, with a button next to it if you want another colour. The animation editor also has whole-animation Reverse, loop=-1 → loop=1 Unroll, and a Clear button beside the range field.
-- **Model branch copy**: in the Model editor, select a part and press **Copy branch** to duplicate it with all child parts and every related track in every animation state. Choose to insert the copy right after the original branch or append it at the end; indices, parent links and parent-property keyframes are remapped automatically, and the change is undoable.
-- **GPU previews and large animations**: with JOGL enabled, the animation/model editors and Animation Lab render through JOGL (onion skin, axis/bounds and the Lab's five backgrounds included); otherwise they fall back to the software canvas. Large workspace sprites are decoded once into a bounded cache and warmed in the background, and the preview Time cost overlay is a separate debug switch in Animation production settings. On Java 9+ the JAR automatically relaunches with the JOGL module exports.
+- **Mamodel branch copy**: in the Model editor, select a part and press **Copy branch** to duplicate it with all child parts and every related track in every animation state. Choose to insert the copy right after the original branch or append it at the end; indices, parent links and parent-property keyframes are remapped automatically, and the change is undoable.
+- **GPU previews and biiiig animations**: with JOGL enabled, the animation/model editors and Animation Lab render through JOGL (onion skin, axis/bounds and the Lab's five backgrounds included); otherwise they fall back to the software canvas. Large workspace sprites are decoded once into a bounded cache and warmed in the background, and the preview Time cost overlay is a separate debug switch in Animation production settings. On Java 9+ the JAR automatically relaunches with the JOGL module exports.
 - **Repair and checks**: fixes Black Sun's multi-hit animation names (like `maanim_attack1..9`), checks animation compatibility, and does lint and a data-pack health check.
 - **Way better export**: PNG/GIF output (one cycle or a custom range, with canvas size and auto-fit options); effect animations export too, and one-click cycle can batch the selected attack animations.
 
@@ -37,9 +38,10 @@ Yuna's Animation Workshop 是以 BCU 0-5-8-13 為底做的動畫工具版。差�
 事先説明，製作組并沒有一個叫尤娜的人
 製作這個是爲了方便大家做動畫，以及省得用
 
-我稍微介紹一下：
-- **實驗室（目前相對可能也許沒什麽屁用）**：瀏覽、搜尋與播放角色、敵人和 workspace 動畫。可以逐格、調速度和縮放，也有洋蔥皮、軸線／邊界、語意檢查、相容性檢查和簡單的效能測試，並支援 PNG／GIF 匯出。
-- **編輯器**：圖切、模型、動畫與進階編輯器加入多軌時間軸、Easing 曲線即時預覽、關鍵影格複製／貼上／微調、拖曳換幀折返、重複幀整理、復原／重做、播放速度和批次工具；另外提供原版動畫工具開關、洋蔥皮與拖曳換幀設定。圖標模式會自動用白色背景，旁邊的按鈕可以改成其他顏色。動畫編輯器也新增整段倒放、loop=-1 → loop=1 展開，以及射程欄旁的清空按鈕。
+来说：
+有这些：
+- **矢驗室（目前相對可能也許沒什麽屁用）**：瀏覽、搜尋與播放角色、敵人和 workspace 動畫。可以逐格、調速度和縮放，也有洋蔥皮、軸線／邊界、語意檢查、相容性檢查和簡單的效能測試，並支援 PNG／GIF 匯出。
+- **編輯棄**：圖切、模型、動畫與進階編輯器加入多軌時間軸、Easing 曲線即時預覽、關鍵影格複製／貼上／微調、拖曳換幀折返、重複幀整理、復原／重做、播放速度和批次工具；另外提供原版動畫工具開關、洋蔥皮與拖曳換幀設定。圖標模式會自動用白色背景，旁邊的按鈕可以改成其他顏色。動畫編輯器也新增整段倒放、loop=-1 → loop=1 展開，以及射程欄旁的清空按鈕。
 - **模型分支複製**：在模型編輯器選取零件後按「複製分支」，會連同其下所有子零件及所有動畫狀態中的相關軌道一併複製；可選擇直接插入在原分支之後或複製到最後，並自動重映射零件與動畫索引、父子關係及父屬性關鍵影格，可撤銷。
 - **GPU 預覽與大型動畫**：開啟 JOGL 時，動畫／模型編輯器與 Animation Lab 改用 JOGL 繪製（含洋蔥皮、軸線／邊界與實驗室五種背景）；關閉時維持軟體畫布。大型 workspace 角色圖只解碼一次並放入有界快取，啟動時背景預熱；預覽的 Time cost 除錯顯示改由「動畫製作」設定獨立開關控制。Java 9+ 會自動帶上 JOGL 模組參數重啟。
 - **修復與檢查**：修正黑太陽的多攻擊動畫名稱（諸如 `maanim_attack1..9` ）、檢查動畫相容性，還有語意檢查和資料包健康檢查。
