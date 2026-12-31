@@ -99,7 +99,7 @@ implements AbEditPage {
     });
     private final JBTN tlopen = new JBTN(0, "animtimeline");
     private final JBTN easevis = new JBTN(0, "easevisopen");
-    /* fork: PNG / GIF export entry for the current animation / state */
+    /* PNG / GIF export entry for the current animation / state */
     private final JBTN animExport = new JBTN(0, "animexportbtn");
     private AnimGifExportDialog exportDialog;
     private AnimTimelineDialog tldlg;
@@ -258,27 +258,29 @@ implements AbEditPage {
     @Override
     protected void mouseDragged(MouseEvent e) {
         if (this.dragPart != null) {
-            this.dragUpdate(e);
+            this.dragUpdate(Page.previewEvent(e, (java.awt.Component)(Object)this.ab));
             return;
         }
         if (this.p == null) {
             return;
         }
-        AnimBox.ori.x += (float)(this.p.x - e.getX());
-        AnimBox.ori.y += (float)(this.p.y - e.getY());
-        this.p = e.getPoint();
+        Point cur = Page.previewPoint(e, (java.awt.Component)(Object)this.ab);
+        AnimBox.ori.x += (float)(this.p.x - cur.x);
+        AnimBox.ori.y += (float)(this.p.y - cur.y);
+        this.p = cur;
     }
 
     @Override
     protected void mousePressed(MouseEvent e) {
-        if (!(e.getSource() instanceof AnimBox)) {
+        if (!Page.isPreviewMouse(e, this.ab)) {
             return;
         }
+        Point pt = Page.previewPoint(e, (java.awt.Component)(Object)this.ab);
         if (SwingUtilities.isRightMouseButton(e)) {
-            this.dragBegin(e.getPoint());
+            this.dragBegin(pt);
             return;
         }
-        this.p = e.getPoint();
+        this.p = pt;
     }
 
     @Override
@@ -534,7 +536,7 @@ implements AbEditPage {
 
     @Override
     protected void mouseWheel(MouseEvent e) {
-        if (!(e.getSource() instanceof AnimBox)) {
+        if (!Page.isPreviewMouse(e, this.ab)) {
             return;
         }
         MouseWheelEvent mwe = (MouseWheelEvent)e;
@@ -1339,7 +1341,7 @@ implements AbEditPage {
     }
 
     /*
-     * fork: shared PNG / GIF export dialog for the maanim editor. The selected state (jlt) is the
+     * shared PNG / GIF export dialog for the maanim editor. The selected state (jlt) is the
      * initial state; the dialog can export a transparent/white PNG of its start frame, a GIF with
      * a chosen frame count or range, or one full cycle of any state (e.g. WALK).
      */
@@ -1760,10 +1762,10 @@ implements AbEditPage {
      * <p>Only the classic editor controls stay visible: animation tree / state list, part and
      * keyframe tables, add / remove part and line, add / remove attack animation, sort, camera and
      * zoom reset, undo / save / view / ImgCut / Model / Anim, playback, frame slider, preview and
-     * the core value fields. Fork-only tools are hidden and their actions also refuse to run:
+     * the core value fields. Timeline, export and batch tools are hidden and their actions also refuse to run:
      * multi-lane timeline (button and embedded strip), easing curve, PNG/GIF export, advanced
      * editor, batch polish/merge/time/value/trim tools, auto range and speed tools. EditHead hides
-     * its own fork extras. Switching the config back restores every control.</p>
+     * its own extra controls. Switching the config back restores every control.</p>
      */
     private void applyVanillaMode() {
         boolean vanilla = AnimProductionMode.vanilla();

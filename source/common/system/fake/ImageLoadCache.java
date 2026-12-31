@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import javax.imageio.ImageIO;
 
 /**
- * fork R171: speed up loading of oversized character/animation sprite sheets.
+ * R171: speed up loading of oversized character/animation sprite sheets.
  *
  * Two independent costs dominated the old path for a 7585x5587 RGBA sprite:
  *  1. ImageIO.read() decodes the PNG (~1.1s);

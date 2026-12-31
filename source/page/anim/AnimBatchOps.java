@@ -1,5 +1,5 @@
 /*
- * BCU University fork - whole-track time operations used by the batch animation tools.
+ * whole-track time operations used by the batch animation tools.
  *
  * These helpers only rewrite keyframe frame numbers in an existing MaAnim track (the animation
  * data format is untouched). They return the number of parts changed, 0 when there was nothing

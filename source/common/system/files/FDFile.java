@@ -1,5 +1,5 @@
 /*
- * BCU University fork R171 - file-backed FileData with a public backing-file accessor.
+ * R171 - file-backed FileData with a public backing-file accessor.
  * Behaviour is the same as the original 0-5-8-13 implementation.
  */
 package common.system.files;
@@ -45,7 +45,7 @@ public class FDFile implements FileData {
         return (int) this.file.length();
     }
 
-    /** fork R171: expose the backing file so image caches can key on path + mtime + size */
+    /** R171: expose the backing file so image caches can key on path + mtime + size */
     public File getFile() {
         return this.file;
     }

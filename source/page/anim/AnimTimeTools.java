@@ -1,5 +1,5 @@
 /*
- * BCU University fork - exact helpers for the two maanim time converters.
+ * exact helpers for the two maanim time converters.
  *
  * reverse():          plays the whole maanim backwards. Tracks that affect the same
  *                     (part id, modifier) are combined first so BCU's ensureLast() cannot

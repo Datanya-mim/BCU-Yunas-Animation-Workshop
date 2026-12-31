@@ -82,7 +82,7 @@ public final class AnimPreview {
     }
 
     /**
-     * fork: keep hide/solo/lock flags on the same model parts after a model edit inserts
+     * keep hide/solo/lock flags on the same model parts after a model edit inserts
      * {@code count} new parts at index {@code from}. Newly created copies are not flagged.
      */
     public static synchronized void insertShift(int from, int count) {

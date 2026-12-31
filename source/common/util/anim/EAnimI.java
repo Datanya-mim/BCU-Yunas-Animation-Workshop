@@ -63,7 +63,7 @@ extends BattleObj {
         P p1 = P.newP(400.0f, 100.0f).times(siz);
         P p2 = P.newP(0.0f, -300.0f).times(siz);
         /*
-         * fork: the red axis frame below the ground line must use the axis colour too. It used
+         * the red axis frame below the ground line must use the axis colour too. It used
          * to be drawn before setColor(0), so it inherited the background paint and disappeared
          * whenever the red guide line was enabled.
          */
@@ -85,7 +85,7 @@ extends BattleObj {
         g.setColor(3);
         float pmult = siz * 1.25f * 0.32f;
         /*
-         * fork: 0 is a valid range endpoint. Only [0,0] means "off"; [0,500] or [-500,0]
+         * 0 is a valid range endpoint. Only [0,0] means "off"; [0,500] or [-500,0]
          * must draw the filled box instead of just a single boundary line.
          */
         int lo = Math.min(r0, r1);

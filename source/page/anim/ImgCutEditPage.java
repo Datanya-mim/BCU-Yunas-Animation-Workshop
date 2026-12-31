@@ -1,4 +1,6 @@
-
+/*
+ * Decompiled with CFR 0.152.
+ */
 package page.anim;
 
 import common.CommonStatic;
@@ -72,17 +74,23 @@ implements AbEditPage {
     private final JBTN unib = new JBTN(0, "iconde");
     private final JBTN loca = new JBTN(0, "localize");
     private final JBTN merg = new JBTN(0, "merge");
-
+    /* before merging, set every selected animation's attack animation to the current one's length */
     private final JCB matchAtk = new JCB(0, "mergematk");
-
+    /* batch tool - apply the current animation ATK length to every selected animation */
     private final JBTN batchAtk = new JBTN(0, "batchatk");
     private final JComboBox<String> mergeRef = new JComboBox<String>();
     private final java.util.List<AnimCE> refItems = new java.util.ArrayList<AnimCE>();
     private final JBTN spri = new JBTN(0, "sprite");
     private final JBTN white = new JBTN(0, "whiteBG");
-
+    /* PNG / GIF export entry for the current copy-animation (AnimCE) */
     private final JBTN animExport = new JBTN(0, "animexportbtn");
+    /* R187: advanced imgcut tools subpage (auto-frame / dense repack / rebuild mamodel / keep-ID reframe) */
+    private final JBTN adv = new JBTN(0, "secadvanced");
+    /* R187: move the selected imgcut ID up/down and remap mamodel + maanim references */
+    private final JBTN idUp = new JBTN(-1, "ID ▲");
+    private final JBTN idDown = new JBTN(-1, "ID ▼");
     private AnimGifExportDialog exportDialog;
+    private ImgCutAdvDialog advDialog;
     private final JLabel icon = new OutlineText.Label("");
     private final JLabel uni = new OutlineText.Label("");
     private final JTree jta = new JTree();
@@ -98,7 +106,7 @@ implements AbEditPage {
     private final EditHead aep;
     private SpriteEditPage sep;
     private boolean changing = false;
-
+    /** R63: last applied original-animation-system state */
     private boolean vanillaApplied;
 
     public ImgCutEditPage(Page p) {
@@ -141,6 +149,7 @@ implements AbEditPage {
     @Override
     public void removeNotify() {
         this.closeExportDialog();
+        this.closeAdvDialog();
         super.removeNotify();
     }
 
@@ -198,35 +207,40 @@ implements AbEditPage {
         this.setBounds(0, 0, x, y);
         ImgCutEditPage.set(this.aep, x, y, 950, 0, 1250, 50);
         ImgCutEditPage.set(this.back, x, y, 0, 0, 200, 50);
-        ImgCutEditPage.set(this.jspu, x, y, 50, 100, 300, 500);
-        ImgCutEditPage.set(this.name, x, y, 50, 600, 300, 50);
-        ImgCutEditPage.set(this.icob, x, y, 50, 750, 150, 50);
-        ImgCutEditPage.set(this.unib, x, y, 200, 750, 150, 50);
-        ImgCutEditPage.set(this.icon, x, y, 50, 800, 150, 150);
-        ImgCutEditPage.set(this.uni, x, y, 200, 800, 150, 150);
-        ImgCutEditPage.set(this.swcl, x, y, 50, 1000, 300, 50);
-        ImgCutEditPage.set(this.jspf, x, y, 50, 1050, 150, 200);
-        ImgCutEditPage.set(this.jspt, x, y, 200, 1050, 150, 200);
-        ImgCutEditPage.set(this.add, x, y, 450, 150, 200, 50);
-        ImgCutEditPage.set(this.rem, x, y, 700, 150, 200, 50);
-        ImgCutEditPage.set(this.copy, x, y, 450, 200, 200, 50);
-        ImgCutEditPage.set(this.merg, x, y, 700, 200, 200, 50);
-        ImgCutEditPage.set(this.matchAtk, x, y, 450, 350, 580, 45);
-        ImgCutEditPage.set(this.batchAtk, x, y, 450, 400, 360, 40);
-        ImgCutEditPage.set(this.mergeRef, x, y, 830, 400, 200, 40);
-        ImgCutEditPage.set(this.impt, x, y, 450, 250, 200, 50);
-        ImgCutEditPage.set(this.expt, x, y, 700, 250, 200, 50);
-        ImgCutEditPage.set(this.spri, x, y, 450, 300, 200, 50);
-        ImgCutEditPage.set(this.loca, x, y, 700, 300, 200, 50);
-        ImgCutEditPage.set(this.jspic, x, y, 400, 500, 600, 750);
-        ImgCutEditPage.set(this.addl, x, y, 400, 450, 200, 50);
-        ImgCutEditPage.set(this.reml, x, y, 600, 450, 200, 50);
-        ImgCutEditPage.set(this.resz, x, y, 800, 450, 200, 50);
+        /* R187 layout: left column = animation/icon/colour lists, middle = edit buttons + cut table,
+           right = sprite preview; every control sits in a clear row with 10px gaps. */
+        ImgCutEditPage.set(this.jspu, x, y, 40, 110, 330, 500);
+        ImgCutEditPage.set(this.name, x, y, 40, 620, 330, 44);
+        ImgCutEditPage.set(this.icob, x, y, 40, 675, 160, 44);
+        ImgCutEditPage.set(this.unib, x, y, 210, 675, 160, 44);
+        ImgCutEditPage.set(this.icon, x, y, 40, 725, 160, 140);
+        ImgCutEditPage.set(this.uni, x, y, 210, 725, 160, 140);
+        ImgCutEditPage.set(this.swcl, x, y, 40, 875, 330, 44);
+        ImgCutEditPage.set(this.jspf, x, y, 40, 930, 160, 280);
+        ImgCutEditPage.set(this.jspt, x, y, 210, 930, 160, 280);
+        ImgCutEditPage.set(this.add, x, y, 400, 110, 140, 44);
+        ImgCutEditPage.set(this.rem, x, y, 550, 110, 140, 44);
+        ImgCutEditPage.set(this.copy, x, y, 700, 110, 140, 44);
+        ImgCutEditPage.set(this.merg, x, y, 850, 110, 140, 44);
+        ImgCutEditPage.set(this.impt, x, y, 400, 160, 140, 44);
+        ImgCutEditPage.set(this.expt, x, y, 550, 160, 140, 44);
+        ImgCutEditPage.set(this.spri, x, y, 700, 160, 140, 44);
+        ImgCutEditPage.set(this.loca, x, y, 850, 160, 140, 44);
+        ImgCutEditPage.set(this.addl, x, y, 400, 215, 130, 40);
+        ImgCutEditPage.set(this.reml, x, y, 540, 215, 130, 40);
+        ImgCutEditPage.set(this.idUp, x, y, 680, 215, 75, 40);
+        ImgCutEditPage.set(this.idDown, x, y, 765, 215, 75, 40);
+        ImgCutEditPage.set(this.resz, x, y, 850, 215, 140, 40);
+        ImgCutEditPage.set(this.jspic, x, y, 400, 265, 600, 840);
+        ImgCutEditPage.set(this.matchAtk, x, y, 400, 1120, 590, 40);
+        ImgCutEditPage.set(this.batchAtk, x, y, 400, 1170, 270, 40);
+        ImgCutEditPage.set(this.mergeRef, x, y, 680, 1170, 310, 40);
         ImgCutEditPage.set(this.sb, x, y, 1050, 150, 1200, 1100);
         ImgCutEditPage.set(this.relo, x, y, 1050, 100, 200, 50);
         ImgCutEditPage.set(this.save, x, y, 1250, 100, 200, 50);
         ImgCutEditPage.set(this.white, x, y, 1450, 100, 200, 50);
         ImgCutEditPage.set(this.animExport, x, y, 1650, 100, 250, 50);
+        ImgCutEditPage.set(this.adv, x, y, 1900, 100, 250, 50);
         SwingUtilities.invokeLater(() -> this.jta.setUI(new TreeNodeExpander(this.jta)));
         this.aep.componentResized(x, y);
         this.icet.setRowHeight(ImgCutEditPage.size(x, y, 50));
@@ -240,6 +254,11 @@ implements AbEditPage {
         }
     }
 
+    /**
+     * Scales the attack animation of an AnimCE so its duration matches targetFrames.
+     * MaAnim stores the duration only through the part move frames, so scaling the
+     * move frames is the only value that survives AnimCE.write().
+     */
     static void matchAtkLength(AnimCE a, int targetFrames) {
         try {
             if (a == null || a.anims == null || a.anims.length <= 2 || targetFrames <= 1)
@@ -261,7 +280,7 @@ implements AbEditPage {
                 p.validate();
             }
             ma.validate();
-
+            /* rounding can leave the last frame one short; stretch the final move to hit the target */
             if (ma.len + 1 != targetFrames) {
                 common.util.anim.Part last = null;
                 int lastFrame = -1;
@@ -288,9 +307,13 @@ implements AbEditPage {
     private void addListeners$0() {
         this.back.addActionListener(arg0 -> {
             this.closeExportDialog();
+            this.closeAdvDialog();
             this.changePanel(this.getFront());
         });
         this.animExport.setLnr(e -> this.openExportDialog());
+        this.adv.setLnr(e -> this.openAdvDialog());
+        this.idUp.addActionListener(e -> this.moveSelectedCut(-1));
+        this.idDown.addActionListener(e -> this.moveSelectedCut(1));
         this.add.addActionListener(arg0 -> {
             BufferedImage bimg = new Importer("Add your sprite", Importer.FileType.PNG).getImg();
             if (bimg == null) {
@@ -537,7 +560,10 @@ implements AbEditPage {
                 ImgCut ic = this.icet.anim.imgcut;
                 data = ic.cuts[ind];
             }
-            // R171: large sprites can come from the shared decoded-image cache. Recolour a private copy.
+            /*
+             * R171: large sprites can be backed by the shared decoded-image cache. Never recolour
+             * the cached pixels in place; recolour a private copy and install it on this animation.
+             */
             FakeImage current = this.icet.anim.getNum();
             FakeImage editable = current == null ? null : current.cloneImage();
             if (editable == null) {
@@ -658,6 +684,11 @@ implements AbEditPage {
         });
     }
 
+    /**
+     * R63: in original-animation-system mode the additional ImgCut tools (batch animation
+     * tools, merge reference selector, merge "match ATK length" option and PNG/GIF export) are
+     * hidden. The classic sprite/cut/merge/save workflow stays untouched.
+     */
     private void applyVanillaMode() {
         boolean vanilla = AnimProductionMode.vanilla();
         if (this.aep != null) {
@@ -671,9 +702,11 @@ implements AbEditPage {
         this.batchAtk.setVisible(!vanilla);
         this.mergeRef.setVisible(!vanilla);
         this.animExport.setVisible(!vanilla);
+        this.adv.setVisible(!vanilla);
         if (vanilla) {
             this.matchAtk.setSelected(false);
             this.closeExportDialog();
+            this.closeAdvDialog();
         }
         this.revalidate();
         this.repaint();
@@ -710,6 +743,9 @@ implements AbEditPage {
         this.add(this.spri);
         this.add(this.white);
         this.add(this.animExport);
+        this.add(this.adv);
+        this.add(this.idUp);
+        this.add(this.idDown);
         this.add(this.uni);
         this.icon.setVerticalAlignment(0);
         this.icon.setHorizontalAlignment(0);
@@ -734,6 +770,7 @@ implements AbEditPage {
         this.addListeners$1();
     }
 
+    /** merge reference selector - index 0 is the currently opened animation */
     private void refreshMergeRefs() {
         try {
             AnimCE current = this.icet == null ? null : this.icet.anim;
@@ -783,6 +820,11 @@ implements AbEditPage {
         return this.icet == null ? null : this.icet.anim;
     }
 
+    /*
+     * PNG / GIF export for the copy-animation page. The dialog is the same one the Animation
+     * Lab uses: it can export a transparent/white PNG of the selected state's start frame, a GIF
+     * with a chosen frame count or range, or one full cycle of any state (e.g. WALK).
+     */
     public void openExportDialog() {
         if (AnimProductionMode.vanilla()) {
             return;
@@ -841,6 +883,7 @@ implements AbEditPage {
     private void setA(AnimCE anim) {
         boolean boo = this.changing;
         this.closeExportDialog();
+        this.closeAdvDialogIfOther(anim);
         if (anim != null) {
             anim.check();
         }
@@ -856,6 +899,10 @@ implements AbEditPage {
         this.icet.setCut(anim);
         this.refreshMergeRefs();
         this.sb.setAnim(anim);
+        if (anim != null) {
+            /* R187: undo/redo or switching may restore a sprite with different dimensions */
+            this.sb.refreshImage();
+        }
         if (this.sb.sele == -1) {
             this.icet.clearSelection();
         }
@@ -866,6 +913,8 @@ implements AbEditPage {
         this.loca.setEnabled(this.aep.focus == null && anim != null && !del && anim.inPool());
         this.copy.setEnabled(this.aep.focus == null && anim != null);
         this.animExport.setEnabled(anim != null);
+        this.adv.setEnabled(anim != null);
+        this.adv.setVisible(!AnimProductionMode.vanilla());
         this.impt.setEnabled(anim != null);
         this.expt.setEnabled(anim != null);
         this.spri.setEnabled(anim != null);
@@ -899,13 +948,16 @@ implements AbEditPage {
             this.uni.setIcon(anim.getUni() != null ? UtilPC.getScaledIcon(anim.getUni(), 110, 85) : null);
         }
         this.setB();
+        if (this.advDialog != null) {
+            this.advDialog.refreshState();
+        }
         this.changing = boo;
     }
 
     private void setB() {
         this.sb.setSprite(this.icet.getSelectedRow(), false);
         this.reml.setEnabled(this.sb.sele != -1);
-        if (this.sb.sele >= 0) {
+        if (this.sb.sele >= 0 && this.icet.anim != null) {
             Object object = this.icet.anim.mamodel.parts;
             int n = this.icet.anim.mamodel.parts.length;
             int n2 = 0;
@@ -942,6 +994,128 @@ implements AbEditPage {
                 }
                 ++n2;
             }
+        }
+        AnimCE ac = this.icet == null ? null : this.icet.anim;
+        int cutCount = ac == null || ac.imgcut == null ? 0 : ac.imgcut.n;
+        int row = this.icet == null ? -1 : this.icet.getSelectedRow();
+        this.idUp.setEnabled(row > 0 && row < cutCount);
+        this.idDown.setEnabled(row >= 0 && row < cutCount - 1);
+        this.adv.setEnabled(ac != null);
+    }
+
+    /** R187: currently selected imgcut row, or -1. */
+    int selectedCutRow() {
+        return this.icet == null ? -1 : this.icet.getSelectedRow();
+    }
+
+    /**
+     * R187: refresh the imgcut table, sprite preview, selection and header buttons after an advanced
+     * operation or an undo/redo step. selectRow >= 0 selects that row; -1 keeps the current row when
+     * it still exists.
+     */
+    void refreshAfterImgCutOp(int selectRow) {
+        AnimCE ac = this.icet == null ? null : this.icet.anim;
+        if (ac == null)
+            return;
+        boolean boo = this.changing;
+        this.changing = true;
+        try {
+            int n = ac.imgcut == null ? 0 : ac.imgcut.n;
+            int want = selectRow;
+            if (want < 0) {
+                int cur = this.icet.getSelectedRow();
+                if (cur >= 0 && cur < n)
+                    want = cur;
+            }
+            this.icet.setCut(ac);
+            if (want >= 0 && want < n) {
+                this.icet.getSelectionModel().setSelectionInterval(want, want);
+                int h = Math.max(1, this.icet.getRowHeight());
+                this.icet.scrollRectToVisible(new Rectangle(0, h * want, 1, h));
+            } else {
+                this.icet.clearSelection();
+            }
+            this.sb.setAnim(ac);
+            this.sb.refreshImage();
+            this.setB();
+            this.aep.review();
+            this.icet.revalidate();
+            this.icet.repaint();
+            this.sb.repaint();
+        } finally {
+            this.changing = boo;
+        }
+        if (this.advDialog != null)
+            this.advDialog.refreshState();
+    }
+
+    /** R187: move the selected cut ID by one row, then keep the selection on the moved row. */
+    private void moveSelectedCut(int delta) {
+        AnimCE ac = this.icet == null ? null : this.icet.anim;
+        int row = this.icet == null ? -1 : this.icet.getSelectedRow();
+        if (ac == null || ac.imgcut == null || row < 0 || row >= ac.imgcut.n)
+            return;
+        if (!ImgCutOps.moveCutId(ac, row, delta))
+            return;
+        this.refreshAfterImgCutOp(row + delta);
+    }
+
+    public void openAdvDialog() {
+        if (AnimProductionMode.vanilla())
+            return;
+        AnimCE ac = this.icet == null ? null : this.icet.anim;
+        if (ac == null || ac.imgcut == null)
+            return;
+        if (this.advDialog != null && !this.advDialog.isDisplayable())
+            this.advDialog = null;
+        if (this.advDialog != null) {
+            try {
+                this.advDialog.toFront();
+                this.advDialog.requestFocus();
+                return;
+            } catch (Throwable th) {
+                this.advDialog = null;
+            }
+        }
+        this.advDialog = new ImgCutAdvDialog(this, ac);
+        this.advDialog.setVisible(true);
+    }
+
+    public ImgCutAdvDialog advDialogForTest() {
+        return this.advDialog;
+    }
+
+    public JBTN advButtonForTest() {
+        return this.adv;
+    }
+
+    public JBTN idUpButtonForTest() {
+        return this.idUp;
+    }
+
+    public JBTN idDownButtonForTest() {
+        return this.idDown;
+    }
+
+    private void closeAdvDialogIfOther(AnimCE anim) {
+        if (this.advDialog == null)
+            return;
+        if (!this.advDialog.isDisplayable()) {
+            this.advDialog = null;
+            return;
+        }
+        if (this.advDialog.targetAnim() == anim)
+            return;
+        this.closeAdvDialog();
+    }
+
+    private void closeAdvDialog() {
+        if (this.advDialog != null) {
+            try {
+                this.advDialog.dispose();
+            } catch (Throwable th) {
+            }
+            this.advDialog = null;
         }
     }
 

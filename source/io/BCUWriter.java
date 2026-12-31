@@ -356,11 +356,10 @@ extends DataIO {
         jo.add("export_paths", JsonEncoder.encode(exp));
         jo.add("import_paths", JsonEncoder.encode(imp));
         /*
-         * Yuna's Animation Workshop shares user/config.json with the main BCU University fork.
-         * The upstream option writer only persists fields known to this build, so saving from
-         * Yuna used to drop every main-fork-only setting (multi-line battle, physics, HP
-         * display, boss barrier, ...). Keep top-level keys this build does not own; the values
-         * written above still replace the keys Yuna itself manages.
+         * Keep top-level keys in user/config.json that this build does not manage. The option
+         * writer only persists fields known to this build, so saving from Yuna must preserve
+         * other values for packs shared with other BCU builds. The values written above still
+         * replace the keys Yuna itself manages.
          */
         try {
             if (f.isFile() && f.length() > 0) {

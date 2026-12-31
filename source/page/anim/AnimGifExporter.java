@@ -1,5 +1,5 @@
 /*
- * BCU University fork - transparent GIF / PNG export for the Animation Lab preview and the animation
+ * transparent GIF / PNG export for the Animation Lab preview and the animation
  * editors (copy-animation page, maanim / advanced animation editors).
  *
  * Pure export logic: it does not modify animation data, editor state or the preview page. Frames are
@@ -38,7 +38,7 @@ public final class AnimGifExporter {
     public static final int MAX_ALL_STATES_FRAMES = 1200;
     public static final int MIN_FPS = 1;
     public static final int MAX_FPS = 60;
-    /** fork 1.4.9.7 export canvas / auto-fit limits. */
+    /** 1.4.9.7 export canvas / auto-fit limits. */
     public static final int MIN_CANVAS = 32;
     public static final int MAX_CANVAS = 1920;
     public static final int MIN_MANUAL_ZOOM_PCT = 10;
@@ -46,7 +46,7 @@ public final class AnimGifExporter {
     public static final int MIN_AUTO_ZOOM_PCT = 2;
     public static final int MAX_AUTO_ZOOM_PCT = 800;
     /**
-     * fork 1.4.9.7: GIF loop count for endless export. Standard browsers treat 0 as infinite, but
+     * 1.4.9.7: GIF loop count for endless export. Standard browsers treat 0 as infinite, but
      * Windows Photos (the default .gif viewer on Windows 11) counts loop fields as total plays and
      * can stop after one pass when the value is 0. 0xFFFF (65535) is the maximum two-byte loop
      * count: effectively endless there (~5 days for a 223-frame 30fps cycle) and in browsers
@@ -65,7 +65,7 @@ public final class AnimGifExporter {
                 }
             };
     /**
-     * fork 1.4.9.7: detected seamless loop length per state, in source frames. Many imported /
+     * 1.4.9.7: detected seamless loop length per state, in source frames. Many imported /
      * concatenated states contain several repeats of a shorter cycle plus a partial tail (for
      * example _mapped_小黑丧 walk is 223 frames = 4 x 50 + 23). Exporting the whole state as one
      * "cycle" then jumps from the tail phase back to frame 0. The detector finds the smallest

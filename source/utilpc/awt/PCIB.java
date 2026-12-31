@@ -1,5 +1,5 @@
 /*
- * BCU University fork R171 - fast bulk image conversion for the AWT image builder.
+ * R171 - fast bulk image conversion for the AWT image builder.
  * Output pixels are identical to the original per-pixel conversion.
  */
 package utilpc.awt;

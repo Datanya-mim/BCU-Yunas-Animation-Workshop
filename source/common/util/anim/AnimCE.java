@@ -1,4 +1,6 @@
-
+/*
+ * Decompiled with CFR 0.152.
+ */
 package common.util.anim;
 
 import common.CommonStatic;
@@ -10,6 +12,7 @@ import common.pack.Source;
 import common.pack.UserProfile;
 import common.system.VImg;
 import common.system.fake.FakeImage;
+import common.system.fake.ImageBuilder;
 import common.system.fake.ImageLoadCache;
 import common.util.AnimGroup;
 import common.util.Animable;
@@ -23,17 +26,25 @@ import common.util.anim.Part;
 import common.util.unit.Enemy;
 import common.util.unit.Form;
 import common.util.unit.Unit;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Stack;
+import java.util.WeakHashMap;
+import javax.imageio.ImageIO;
 import org.jetbrains.annotations.NotNull;
 
 @JsonClass.JCGeneric(value={Source.ResourceLocation.class})
 public class AnimCE
 extends AnimCI {
-
+    /**
+     * cap the number of full undo snapshots. Every history entry serializes imgcut + mamodel +
+     * all MaAnim tracks; an unbounded stack made long editing sessions grow without limit. 80 steps
+     * keeps a deep undo/redo history while bounding memory.
+     */
     public static final int MAX_HISTORY = 80;
     private static final String REG_LOCAL_ANIM = "local_animation";
     private boolean saved = true;
@@ -42,6 +53,20 @@ extends AnimCI {
     public Stack<History> redo = new Stack();
     @NotNull
     public String group = "";
+    /**
+     * R187: sprite snapshots for undo/redo are lazy. Tracking stays off until
+     * captureCurrentSpriteForHistory() is called, so opening or loading a workspace animation never
+     * decodes its sprite just to build the initial history entry.
+     */
+    private boolean spriteHistory = false;
+    /** last snapshotted sprite reference and the PNG bytes shared by every entry using it */
+    private FakeImage historySpriteRef;
+    private byte[] historySpritePng;
+    /**
+     * R187: weak reference cache so a sprite reference that is still alive reuses its PNG bytes even
+     * when it reappears after another sprite. Weak keys never keep an old sprite buffer alive.
+     */
+    private final transient Map<FakeImage, byte[]> historySpriteCache = new WeakHashMap<FakeImage, byte[]>();
 
     public static String getAvailable(String string, Source.BasePath base) {
         Source.ResourceLocation rl = new Source.ResourceLocation("_local", string, base);
@@ -91,6 +116,7 @@ extends AnimCI {
         this.history("initial");
     }
 
+    /** 11C: entity animations can contain extra ATK_2..ATK_10 tracks. */
     public int getExtraAtkCount() {
         this.partial();
         return this.id.base.equals((Object)Source.BasePath.ANIM) ? Math.max(0, this.anims.length - AnimU.TYPE7.length) : 0;
@@ -151,7 +177,7 @@ extends AnimCI {
         AnimGroup.workspaceGroup.renewGroup();
     }
 
-    /** R171: cached decoded sprite file for this workspace animation, if any. */
+    /** R171: the cached decoded sprite file for this workspace animation, if any */
     private File spriteFile() {
         if (this.id == null || this.id.pack == null || this.id.id == null)
             return null;
@@ -266,6 +292,33 @@ extends AnimCI {
         return this.history.peek().name;
     }
 
+    /**
+     * R187: enable sprite snapshots for this animation and attach the current sprite to the newest
+     * undo step. Call this before an operation that replaces the sprite image (such as the dense
+     * imgcut repack) so undoing that operation restores the image the step was made from.
+     */
+    public void captureCurrentSpriteForHistory() {
+        this.spriteHistory = true;
+        FakeImage current;
+        try {
+            current = this.getNum();
+        }
+        catch (Throwable t) {
+            /* a broken/missing sprite must not break the operation that wants to track history */
+            return;
+        }
+        byte[] png = this.spritePng(current);
+        if (png == null) {
+            return;
+        }
+        if (!this.history.isEmpty()) {
+            History top = this.history.peek();
+            if (top.spritePng == null) {
+                top.spritePng = png;
+            }
+        }
+    }
+
     public void ICedited() {
         this.check();
         this.parts = this.imgcut.cut(this.getNum());
@@ -283,10 +336,18 @@ extends AnimCI {
     public void load() {
         try {
             super.load();
-
+            /*
+             * 11C: an entity animation can contain ATK_2..ATK_10 tracks. Rebuild the type table from the
+             * loaded track count instead of relying on the 11B fixed TYPE7 list, otherwise extra attack
+             * tracks are present in the file but never exposed to the editor / battle.
+             */
             if (this.id != null && Source.BasePath.ANIM.equals(this.id.base) && this.anims != null)
                 this.types = AnimU.getEntityTypes(Math.max(0, this.anims.length - AnimU.TYPE7.length));
-            // R171: the constructor already created the initial snapshot; avoid a duplicate full history entry.
+            /*
+             * R171: the constructor already created the initial snapshot from the same on-disk data.
+             * Pushing a second one here made the first editor open serialize every track again and
+             * left Undo enabled before any edit. Keep a fallback for the deprecated loader ctor.
+             */
             if (this.history.isEmpty())
                 this.history("initial");
         }
@@ -517,6 +578,21 @@ extends AnimCI {
     }
 
     public void restore(History hist) {
+        /*
+         * R187: install the snapshot sprite before imgcut.restore/ICedited so the parts are cut from
+         * the restored image. Entries created before sprite tracking was enabled have no snapshot
+         * and leave the current sprite untouched.
+         */
+        if (hist.spritePng != null) {
+            this.spriteHistory = true;
+            FakeImage fimg = AnimCE.decodeSpritePng(hist.spritePng);
+            if (fimg != null) {
+                ((AnimCI.AnimCIKeeper)this.loader).setNum(fimg);
+                this.historySpriteRef = fimg;
+                this.historySpritePng = hist.spritePng;
+                this.historySpriteCache.put(fimg, hist.spritePng);
+            }
+        }
         InStream is = hist.data.translate();
         this.imgcut.restore(is);
         this.ICedited();
@@ -590,9 +666,10 @@ extends AnimCI {
             return;
         }
         this.saved = true;
-
+        /* keep the last few copies outside the workspace before overwriting */
         common.util.anim.AnimBackup.snapshot(this.id);
         new Source.SourceAnimSaver(this.id, this).saveAll();
+        /* R171: drop cached decoded pixels so the next load reads the newly written sprite */
         ImageLoadCache.invalidate(this.spriteFile());
     }
 
@@ -614,6 +691,20 @@ extends AnimCI {
     }
 
     public void setNum(FakeImage fimg) {
+        if (this.spriteHistory && !this.history.isEmpty()) {
+            History top = this.history.peek();
+            if (top.spritePng == null) {
+                /*
+                 * R187: the sprite is about to be replaced. Keep the old image on the current step
+                 * so undoing the replacement restores the previous sprite, not only the data.
+                 */
+                try {
+                    top.spritePng = this.spritePng(this.getNum());
+                }
+                catch (Throwable t) {
+                }
+            }
+        }
         ((AnimCI.AnimCIKeeper)this.loader).setNum(fimg);
         if (this.loaded) {
             this.ICedited();
@@ -625,7 +716,7 @@ extends AnimCI {
     }
 
     /**
-     * fork: duplicate a model part together with every descendant part and every related MaAnim
+     * duplicate a model part together with every descendant part and every related MaAnim
      * track in all animation states.
      *
      * The copy is inserted right after the original branch when {@code atEnd} is false, or at the
@@ -893,6 +984,17 @@ extends AnimCI {
         }
         os.terminate();
         History h = new History(str, os);
+        if (this.spriteHistory) {
+            /*
+             * R187: reuse the cached PNG while the sprite reference is unchanged; only a new sprite
+             * image is encoded again.
+             */
+            try {
+                h.spritePng = this.spritePng(this.getNum());
+            }
+            catch (Throwable t) {
+            }
+        }
         this.history.push(h);
         while (this.history.size() > MAX_HISTORY) {
             try {
@@ -903,6 +1005,98 @@ extends AnimCI {
         }
         this.redo.clear();
         this.updateStatus();
+    }
+
+    /**
+     * R187: PNG bytes for a sprite. The cache is keyed by image reference, so every history entry
+     * made from the same sprite shares one byte[] instead of encoding a copy per step.
+     */
+    private byte[] spritePng(FakeImage img) {
+        if (img == null) {
+            return null;
+        }
+        if (img == this.historySpriteRef && this.historySpritePng != null) {
+            return this.historySpritePng;
+        }
+        byte[] png = this.historySpriteCache.get(img);
+        if (png == null) {
+            png = AnimCE.encodeSpritePng(img);
+            if (png == null) {
+                return null;
+            }
+            this.historySpriteCache.put(img, png);
+        }
+        this.historySpriteRef = img;
+        this.historySpritePng = png;
+        return png;
+    }
+
+    /** R187: lossless ARGB PNG snapshot of the current sprite pixels. */
+    private static byte[] encodeSpritePng(FakeImage img) {
+        try {
+            if (img == null) {
+                return null;
+            }
+            Object raw = img.bimg();
+            if (!(raw instanceof BufferedImage)) {
+                return null;
+            }
+            BufferedImage src = (BufferedImage)raw;
+            int w = src.getWidth();
+            int h = src.getHeight();
+            if (w <= 0 || h <= 0) {
+                return null;
+            }
+            BufferedImage argb = src;
+            if (src.getType() != BufferedImage.TYPE_INT_ARGB && src.getType() != BufferedImage.TYPE_INT_ARGB_PRE) {
+                /* normalise non-ARGB sources so transparency and colour survive the PNG round trip */
+                argb = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+                int[] row = new int[w];
+                int y = 0;
+                while (y < h) {
+                    src.getRGB(0, y, w, 1, row, 0, w);
+                    argb.setRGB(0, y, w, 1, row, 0, w);
+                    ++y;
+                }
+            }
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            if (!ImageIO.write(argb, "png", bos)) {
+                return null;
+            }
+            return bos.toByteArray();
+        }
+        catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** R187: decode a history sprite snapshot with the active image builder, with AWT fallback. */
+    private static FakeImage decodeSpritePng(byte[] png) {
+        if (png == null) {
+            return null;
+        }
+        ImageBuilder<?> first = ImageBuilder.builder;
+        FakeImage fimg = AnimCE.buildSpritePng(first, png);
+        if (fimg != null) {
+            return fimg;
+        }
+        ImageBuilder<?> fallback = main.MainBCU.builder;
+        if (fallback != null && fallback != first) {
+            return AnimCE.buildSpritePng(fallback, png);
+        }
+        return null;
+    }
+
+    private static FakeImage buildSpritePng(ImageBuilder<?> builder, byte[] png) {
+        if (builder == null) {
+            return null;
+        }
+        try {
+            return builder.build(png);
+        }
+        catch (Throwable t) {
+            return null;
+        }
     }
 
     private void standardize() {
@@ -916,7 +1110,7 @@ extends AnimCI {
         con[3] = 0;
         con[2] = 0;
         int[] std = this.mamodel.ints;
-
+        /* malformed workspace animations may carry zero base sizes; never divide by them */
         int stdX = std[0] == 0 ? 1000 : std[0];
         int stdY = std[1] == 0 ? 3600 : std[1];
         int stdZ = std[2] == 0 ? 1000 : std[2];
@@ -988,6 +1182,8 @@ extends AnimCI {
         protected final OutStream data;
         protected final String name;
         protected OutStream mms;
+        /** R187: optional sprite snapshot owned by this step; null for steps before tracking began */
+        protected byte[] spritePng;
 
         protected History(String str, OutStream os) {
             this.name = str;

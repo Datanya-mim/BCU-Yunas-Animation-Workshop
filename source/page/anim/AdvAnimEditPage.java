@@ -49,7 +49,7 @@ implements TreeCont {
     private static final String[] mod = new String[]{"0 parent", "1 id", "2 sprite", "3 z-order", "4 pos-x", "5 pos-y", "6 pivot-x", "7 pivot-y", "8 scale", "9 scale-x", "10 scale-y", "11 angle", "12 opacity", "13 horizontal flip", "14 vertical flip", "50 extendX", "52 extendY", "53 mult scale"};
     private final JBTN back = new JBTN(0, "back");
     private final JBTN tlopen = new JBTN(0, "animtimeline");
-    /* fork: PNG / GIF export entry for the current animation / state */
+    /* PNG / GIF export entry for the current animation / state */
     private final JBTN animExport = new JBTN(0, "animexportbtn");
     private AnimGifExportDialog exportDialog;
     private AnimTimelineDialog tldlg;
@@ -123,7 +123,7 @@ implements TreeCont {
         this.ini();
         this.applyVanillaMode();
         if (AnimProductionMode.vanilla()) {
-            /* the advanced editor belongs to the fork toolset; MaAnimEditPage hides its entry.
+            /* the advanced editor is available only outside the original animation system;
              * If it is opened directly anyway, bounce back to the classic animation editor. */
             this.redirectToClassicIfVanilla();
         }
@@ -150,7 +150,7 @@ implements TreeCont {
 
     /**
      * R63: should the advanced editor ever be shown in original-system mode (e.g. constructed
-     * directly without a MainFrame), its fork-only timeline / export entries are hidden.
+     * directly without a MainFrame), its timeline / export entries are hidden.
      */
     private void applyVanillaMode() {
         boolean vanilla = AnimProductionMode.vanilla();
@@ -252,27 +252,29 @@ implements TreeCont {
     @Override
     protected void mouseDragged(MouseEvent e) {
         if (this.dragPart != null) {
-            this.dragUpdate(e);
+            this.dragUpdate(Page.previewEvent(e, (java.awt.Component)(Object)this.ab));
             return;
         }
         if (this.p == null) {
             return;
         }
-        AnimBox.ori.x += (float)(this.p.x - e.getX());
-        AnimBox.ori.y += (float)(this.p.y - e.getY());
-        this.p = e.getPoint();
+        Point cur = Page.previewPoint(e, (java.awt.Component)(Object)this.ab);
+        AnimBox.ori.x += (float)(this.p.x - cur.x);
+        AnimBox.ori.y += (float)(this.p.y - cur.y);
+        this.p = cur;
     }
 
     @Override
     protected void mousePressed(MouseEvent e) {
-        if (!(e.getSource() instanceof AnimBox)) {
+        if (!Page.isPreviewMouse(e, this.ab)) {
             return;
         }
+        Point pt = Page.previewPoint(e, (java.awt.Component)(Object)this.ab);
         if (SwingUtilities.isRightMouseButton(e)) {
-            this.dragBegin(e.getPoint());
+            this.dragBegin(pt);
             return;
         }
-        this.p = e.getPoint();
+        this.p = pt;
     }
 
     @Override
@@ -501,7 +503,7 @@ implements TreeCont {
 
     @Override
     protected void mouseWheel(MouseEvent e) {
-        if (!(e.getSource() instanceof AnimBox)) {
+        if (!Page.isPreviewMouse(e, this.ab)) {
             return;
         }
         MouseWheelEvent mwe = (MouseWheelEvent)e;
@@ -600,7 +602,7 @@ implements TreeCont {
     }
 
     /*
-     * fork: shared PNG / GIF export dialog for the advanced animation editor. The state of this
+     * shared PNG / GIF export dialog for the advanced animation editor. The state of this
      * editor (animID) is the initial state; the dialog can export a transparent/white PNG of its
      * start frame, a GIF with a chosen frame count or range, or one full cycle of any state.
      */

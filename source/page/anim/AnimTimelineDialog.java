@@ -1,5 +1,5 @@
 /*
- * BCU University fork - multi-lane keyframe timeline window.
+ * multi-lane keyframe timeline window.
  *
  * Opened from MaAnimEditPage / AdvAnimEditPage. It is deliberately modeless: the editor keeps
  * running, the page timer syncs the playhead and animation structure, and every timeline edit is

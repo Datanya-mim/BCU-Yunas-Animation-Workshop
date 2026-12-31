@@ -2,6 +2,22 @@
 
 ## 1.0.0.0 (BCU 0-5-8-13)
 
+### R187/R188 imgcut Advanced subpage, alpha threshold, and JOGL preview fix
+
+### English
+
+- **R187 imgcut editor**: synced the Advanced subpage (auto-frame transparent parts by connected component with min W×H and Y→X / X→Y order; dense repack with optional transparent-edge trim and gap, preserving cut count/order/names and part IDs while shifting pivots; rebuild a flat mamodel; reframe existing parts while keeping IDs and animations), plus `ID ▲` / `ID ▼` order buttons, sprite undo/redo and the three-column layout.
+- **R188 alpha threshold**: auto-frame and reframe now accept an alpha threshold (0–255, default 1). Pixels with alpha below the threshold are ignored; 0 counts every pixel (a fully transparent image becomes one full-canvas box), 1 ignores only fully transparent pixels (the old behaviour). Out-of-range values clamp to 0–255; invalid input falls back to 1. The Advanced subpage adds the localized `imgcutadv_alpha` field.
+- **JOGL preview fix**: Yuna's `GLCstd` now extends `GLJPanel` instead of the heavyweight `GLCanvas`; `ResManager` clamps textures to the edge to stop atlas bleed; lightweight preview mouse routing (from University R168) keeps editor pan, part drag and wheel zoom working. This fixes JOGL previews not taking effect or freezing under window capture on Windows 11 24H2+.
+- Verification: YunaSmoke13 **70/70**, YunaJoglProbe **18/18** on Java 8 and Java 17, YunaR188Probe **77/77**, YunaR182Probe **23/23**, YunaR183Probe **14/14**, YunaConfigPreserveCheck **PASS**, LoadAll **874/874**. JAR 3,368,163 bytes, SHA-256 `FEF9283DF7163D3AFDBF24DA1F0136F89E212E345A4568E67BFDE0770C427E0C`.
+
+### 繁體中文
+
+- **R187 imgcut 編輯器**：同步「進階」子頁（自動框選透明連通零件，支援最小寬×高與 Y→X／X→Y 排序；可裁透明邊與設定間距的密集重排，保留切圖數／順序／名稱與部件 ID 並同步 pivot；自動重組平坦 mamodel；保留 ID 與動畫的重框）、`ID ▲`／`ID ▼` 上下移動、sprite 撤銷／重做與三欄版面。
+- **R188 透明度門檻**：自動框選與自動重框新增透明度門檻（0–255，預設 1）；低於門檻的像素會被忽略。0 會把整張圖算進去（全透明圖得到一個整張畫布大小的框），1 只忽略完全透明像素（舊行為）。超出範圍的值夾到 0–255，無效輸入回到 1；進階子頁新增對應語言欄位 `imgcutadv_alpha`。
+- **JOGL 預覽修正**：Yuna 的 `GLCstd` 由重量級 `GLCanvas` 改為 `GLJPanel`；`ResManager` 將紋理邊緣夾住，避免圖集取樣串色；並同步 University R168 的輕量預覽滑鼠事件路由，讓編輯器平移、部件拖曳與滾輪縮放維持正常。這修正 JOGL 預覽未生效或在 Windows 11 24H2+ 視窗擷取下卡住的問題。
+- 驗證：YunaSmoke13 **70/70**、YunaJoglProbe 在 Java 8 與 Java 17 皆 **18/18**、YunaR188Probe **77/77**、YunaR182Probe **23/23**、YunaR183Probe **14/14**、YunaConfigPreserveCheck **PASS**、LoadAll **874/874**。JAR 3,368,163 bytes，SHA-256 `FEF9283DF7163D3AFDBF24DA1F0136F89E212E345A4568E67BFDE0770C427E0C`。
+
 ### R183 First = Last button (last keyframe value matches first keyframe)
 
 ### English

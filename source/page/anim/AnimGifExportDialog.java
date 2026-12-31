@@ -1,5 +1,5 @@
 /*
- * BCU University fork - PNG / GIF export dialog for the Animation Lab preview and the animation
+ * PNG / GIF export dialog for the Animation Lab preview and the animation
  * editors (copy-animation page, maanim editor, advanced animation editor).
  *
  * Offers one-click cycle presets for every state of the selected animation (e.g. WALK) plus a
@@ -60,7 +60,7 @@ public class AnimGifExportDialog extends JDialog {
     private final JTextField endField = new JTextField("0", 5);
     private final JTextField countField = new JTextField("0", 5);
     private final JTextField fpsField = new JTextField("30", 5);
-    /* fork 1.4.9.7: custom canvas, auto-fit / manual character scale and export preview. */
+    /* 1.4.9.7: custom canvas, auto-fit / manual character scale and export preview. */
     private final JTextField widthField = new JTextField("480", 5);
     private final JTextField heightField = new JTextField("360", 5);
     private final JCB autoFitCb = new JCB(0, "animlabgifautofit");
@@ -1127,7 +1127,7 @@ public class AnimGifExportDialog extends JDialog {
         return this.multiAtkTypes;
     }
 
-    /** fork 1.4.9.7 export canvas / auto-fit / preview hooks */
+    /** 1.4.9.7 export canvas / auto-fit / preview hooks */
     public JTextField widthFieldForTest() {
         return this.widthField;
     }

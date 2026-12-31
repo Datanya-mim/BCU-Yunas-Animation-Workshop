@@ -1,6 +1,6 @@
 /*
  * Decompiled with CFR 0.152.
- * BCU Yuna fork R166: the preview Time cost overlay follows its own switch instead of Show axis.
+ * R166: the preview Time cost overlay follows its own switch instead of Show axis.
  */
 package page.awt;
 

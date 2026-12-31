@@ -1,5 +1,5 @@
 /*
- * BCU University fork R171 - fast bulk image conversion before JOGL texture upload, with the
+ * R171 - fast bulk image conversion before JOGL texture upload, with the
  * decoded-image cache for large file-backed sprites. The rest of the class is unchanged.
  */
 package jogl.util;

@@ -1,5 +1,5 @@
 /*
- * BCU University fork - multi-lane keyframe timeline for the animation editors.
+ * multi-lane keyframe timeline for the animation editors.
  *
  * The original timeline only showed the keyframes of the selected part and used clicks to seek.
  * This version keeps that legacy API (setData / getPart / getLen / frameAt / render) for older
@@ -358,7 +358,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         return this.currentPart;
     }
 
-    /** fork: jump the playhead (used by the lint dialog / timeline toolbar) */
+    /** jump the playhead (used by the lint dialog / timeline toolbar) */
     public void seekTo(int frame) {
         int f = Math.max(0, Math.min(this.len, frame));
         if (this.seek != null)
@@ -366,7 +366,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         this.repaint();
     }
 
-    /** fork: focus a part lane without changing the keyframe selection */
+    /** focus a part lane without changing the keyframe selection */
     public void focusPart(int partIndex) {
         if (partIndex >= 0 && partIndex < this.laneParts.length) {
             this.currentPart = partIndex;
@@ -385,7 +385,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
         return this.mark;
     }
 
-    /** fork: multiple hit / reference marks shown on the timeline (the active mark is drawn brighter) */
+    /** multiple hit / reference marks shown on the timeline (the active mark is drawn brighter) */
     public void setMarks(int[] frames) {
         int[] out = new int[0];
         if (frames != null && frames.length > 0) {
@@ -1038,7 +1038,7 @@ public class AnimTimeline extends JComponent implements Scrollable {
     }
 
     /*
-     * fork: stretches only the selected time range by factor (see AnimTimeTools.stretchRange).
+     * stretches only the selected time range by factor (see AnimTimeTools.stretchRange).
      * The keyframe selection is cleared because rows move; the range highlight follows the new
      * interval. One undo entry is recorded through commit().
      */

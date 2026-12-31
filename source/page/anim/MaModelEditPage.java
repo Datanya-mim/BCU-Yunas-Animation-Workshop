@@ -251,11 +251,13 @@ implements AbEditPage {
         if (this.p == null) {
             return;
         }
+        java.awt.Component canvas = (java.awt.Component)(Object)this.mb;
+        Point cur = Page.previewPoint(e, canvas);
         int[] rows = this.mmet.getSelectedRows();
         if (rows.length == 0 || e.isShiftDown()) {
-            ModelBox.ori.x += (float)(this.p.x - e.getX());
-            ModelBox.ori.y += (float)(this.p.y - e.getY());
-            this.p = e.getPoint();
+            ModelBox.ori.x += (float)(this.p.x - cur.x);
+            ModelBox.ori.y += (float)(this.p.y - cur.y);
+            this.p = cur;
         } else {
 
             int[] free = new int[rows.length];
@@ -264,7 +266,7 @@ implements AbEditPage {
                 if (!AnimPreview.isLocked(r))
                     free[freeN++] = r;
             if (freeN == 0) {
-                this.p = e.getPoint();
+                this.p = cur;
                 return;
             }
             if (freeN != rows.length)
@@ -274,7 +276,7 @@ implements AbEditPage {
             this.dragged = true;
             int[][] parts = this.mmet.mm.parts;
             Point p0 = this.mb.getPoint(this.p);
-            this.p = e.getPoint();
+            this.p = cur;
             Point p1 = this.mb.getPoint(this.p);
             int modifiers = e.getModifiers();
             boolean bl = isCtrlDown = (modifiers & (modifier = Toolkit.getDefaultToolkit().getMenuShortcutKeyMask())) != 0;
@@ -335,10 +337,10 @@ implements AbEditPage {
 
     @Override
     protected void mousePressed(MouseEvent e) {
-        if (!(e.getSource() instanceof ModelBox)) {
+        if (!Page.isPreviewMouse(e, this.mb)) {
             return;
         }
-        this.p = e.getPoint();
+        this.p = Page.previewPoint(e, (java.awt.Component)(Object)this.mb);
     }
 
     @Override
@@ -352,7 +354,7 @@ implements AbEditPage {
 
     @Override
     protected void mouseWheel(MouseEvent e) {
-        if (!(e.getSource() instanceof ModelBox)) {
+        if (!Page.isPreviewMouse(e, this.mb)) {
             return;
         }
         MouseWheelEvent mwe = (MouseWheelEvent)e;
@@ -684,7 +686,7 @@ implements AbEditPage {
     }
 
     /**
-     * fork: duplicate the selected model part with all of its descendants and related animation
+     * duplicate the selected model part with all of its descendants and related animation
      * tracks. {@code atEnd} appends the branch at the end of the part list; otherwise it is
      * inserted right after the original branch. Returns the AnimCE.duplicateModelSubtree result.
      */

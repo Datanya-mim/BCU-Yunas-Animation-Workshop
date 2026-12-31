@@ -17,8 +17,11 @@ Here's a quick rundown:
 - **R181 editor updates**: right-drag angle/size starts from raw keyframes and the preview origin (no more jumps); right-drag inserts/edits auto-select and scroll the target keyframe row; new **Finite → -1** button converts finite loops to `loop=-1` and folds clean Unroll -1 cycles back to one cycle (undoable).
 - **R182 editor updates**: **Finite → -1** now pads/bakes every converted finite track into one full-length loop ending at the same frame (all parts share one period and stay in sync from the second cycle; no short-cycle folding); right-drag on half frames snaps to the previous integer by default, with an Animation Production setting for the next integer; right-pressing an existing keyframe immediately selects and scrolls to its row.
 - **R183 editor update**: new **First = Last** button (below Finite → -1) copies each selected part track's first keyframe value to its last keyframe, keeping frame position/easing/other columns; all tracks when no part row is selected, undoable, skipped when fewer than two keys or already equal.
+- **R187 imgcut editor update**: the Image Cut editor gains an **Advanced** subpage (auto-frame, dense repack, rebuild model, reframe keeping IDs), **ID ▲/▼** order buttons, sprite undo/redo and a three-column layout.
+- **R188 alpha threshold**: auto-frame and reframe accept an **alpha threshold (0–255, default 1)** and ignore pixels below it (0 counts every pixel; 1 ignores only fully transparent pixels).
+- **R188 JOGL fix**: previews now use a lightweight `GLJPanel` canvas with edge-clamped textures and lightweight mouse routing; this fixes JOGL mode not taking effect or freezing under window capture.
 - **Model branch copy**: in the Model editor, select a part and press **Copy branch** to duplicate it with all child parts and every related track in every animation state. Choose to insert the copy right after the original branch or append it at the end; indices, parent links and parent-property keyframes are remapped automatically, and the change is undoable.
-- **GPU previews and large animations**: with JOGL enabled, the animation/model editors and Animation Lab render through JOGL (onion skin, axis/bounds and the Lab's five backgrounds included); otherwise they fall back to the software canvas. Large workspace sprites are decoded once into a bounded cache and warmed in the background, and the preview Time cost overlay is a separate debug switch in Animation production settings. On Java 9+ the JAR automatically relaunches with the JOGL module exports.
+- **GPU previews and large animations**: with JOGL enabled, the animation/model editors and Animation Lab render through JOGL (onion skin, axis/bounds and the Lab's five backgrounds included); otherwise they fall back to the software canvas. Large workspace sprites are decoded once into a bounded cache and warmed in the background, and the preview Time cost overlay is a separate debug switch in Animation production settings. On Java 9+ the JAR automatically relaunches with the JOGL module exports. R188 fixes JOGL mode not taking effect or freezing under window capture: the canvas now uses `GLJPanel`, texture sampling is clamped at the edges, and lightweight preview mouse events are routed correctly.
 - **Repair and checks**: fixes Black Sun's multi-hit animation names (like `maanim_attack1..9`), checks animation compatibility, and does lint and a data-pack health check.
 - **Way better export**: PNG/GIF output (one cycle or a custom range, with canvas size and auto-fit options); effect animations export too, and one-click cycle can batch the selected attack animations.
 
@@ -31,7 +34,7 @@ Back up your pack first (especially `user/` and your old JAR). Drop the JAR into
 
 - JAR: `BCU 0-5-8-13 Yuna's Animation Workshop.jar`
 - Version: `1.0.0.0`
-- SHA-256: `E5232AEB1D52EFE4BB8E2C525B96D6F5451E5672397C1D10744165C8A4C0B4C3`
+- SHA-256: `FEF9283DF7163D3AFDBF24DA1F0136F89E212E345A4568E67BFDE0770C427E0C`
 
 ## 繁體中文
 
@@ -46,8 +49,11 @@ Yuna's Animation Workshop 是以 BCU 0-5-8-13 為底做的動畫工具版。差�
 - **R181 編輯器更新**：右鍵調角度／大小改以原始關鍵影格與預覽原點計算，不再跳值；右鍵插入或修改幀後自動選取並捲動右側目標列；新增「有限 → -1」可把有限循環轉成 `loop=-1`，並把乾淨的「展開 -1」重複週期收合回單一週期（可撤銷）。
 - **R182 編輯器更新**：「有限 → -1」現在會把每條轉換的有限軌道補齊／烘焙成同一個結尾畫格的全長循環（所有部件共用同一週期，第二輪起同步；不再收合短週期）；右鍵拖曳在小數／半幀上預設取上一個整數幀，「動畫製作」設定可改取下一個整數幀；右鍵按下既有關鍵幀會立即選取並捲動到右側該列。
 - **R183 編輯器更新**：新增「首尾同值」按鈕（位於「有限 → -1」下方），把選取部件軌道（未選取列時為全部軌道）第一個關鍵幀的數值複製到最後一個關鍵幀；保留影格位置、Easing 等欄位，可撤銷；少於兩個關鍵幀或首尾已相同則略過。
+- **R187 imgcut 編輯器更新**：imgcut 編輯器新增「進階」子頁（自動框選、密集重排、重組模型、保留 ID 重框）、**ID ▲／▼** 上下移動、sprite 撤銷／重做，以及三欄版面。
+- **R188 透明度門檻**：自動框選與自動重框新增「忽略透明度低於」選項（0–255，預設 1）；低於門檻的像素不計入。0 會把整張圖算進去，1 只忽略完全透明像素。
+- **R188 JOGL 修正**：預覽改用輕量 `GLJPanel` 畫布、紋理邊緣夾取，並正確路由輕量預覽的滑鼠事件；修正 JOGL 模式未生效或視窗擷取時卡住的問題。
 - **模型分支複製**：在模型編輯器選取零件後按「複製分支」，會連同其下所有子零件及所有動畫狀態中的相關軌道一併複製；可選擇直接插入在原分支之後或複製到最後，並自動重映射零件與動畫索引、父子關係及父屬性關鍵影格，可撤銷。
-- **GPU 預覽與大型動畫**：開啟 JOGL 時，動畫／模型編輯器與 Animation Lab 改用 JOGL 繪製（含洋蔥皮、軸線／邊界與實驗室五種背景）；關閉時維持軟體畫布。大型 workspace 角色圖只解碼一次並放入有界快取，啟動時背景預熱；預覽的 Time cost 除錯顯示改由「動畫製作」設定獨立開關控制。Java 9+ 會自動帶上 JOGL 模組參數重啟。
+- **GPU 預覽與大型動畫**：開啟 JOGL 時，動畫／模型編輯器與 Animation Lab 改用 JOGL 繪製（含洋蔥皮、軸線／邊界與實驗室五種背景）；關閉時維持軟體畫布。大型 workspace 角色圖只解碼一次並放入有界快取，啟動時背景預熱；預覽的 Time cost 除錯顯示改由「動畫製作」設定獨立開關控制。Java 9+ 會自動帶上 JOGL 模組參數重啟。R188 修正 JOGL 模式未生效或視窗擷取時卡住：畫布改用 `GLJPanel`、紋理邊緣改為夾取，並正確路由輕量預覽的滑鼠事件。
 - **修復與檢查**：修正黑太陽的多攻擊動畫名稱（諸如 `maanim_attack1..9` ）、檢查動畫相容性，還有語意檢查和資料包健康檢查。
 - **更牛逼的匯出**：可輸出 PNG／GIF（單一週期或自訂區間，可調畫布與自動縮放）；特效動畫也能匯出；一鍵一週期可勾選多個攻擊一起匯出（各別 GIF）。
 
@@ -60,4 +66,4 @@ Yuna's Animation Workshop 是以 BCU 0-5-8-13 為底做的動畫工具版。差�
 
 - JAR：`BCU 0-5-8-13 Yuna's Animation Workshop.jar`
 - 版本：`1.0.0.0`
-- SHA-256：`E5232AEB1D52EFE4BB8E2C525B96D6F5451E5672397C1D10744165C8A4C0B4C3`
+- SHA-256：`FEF9283DF7163D3AFDBF24DA1F0136F89E212E345A4568E67BFDE0770C427E0C`

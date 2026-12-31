@@ -1,5 +1,5 @@
 /*
- * BCU University fork override of jogl.util.GLGraphics.
+ * Override of jogl.util.GLGraphics.
  *
  * WHY THIS CLASS EXISTS
  * Two classes of JOGL-only artefacts were reported while the software renderer stayed clean:
@@ -28,7 +28,7 @@ import jogl.util.ResManager;
 
 public class GLGraphics
 implements GeoAuto {
-    /** proves the fork override is on the classpath (see JoglSafeCheck) */
+    /** proves this override is on the classpath */
     public static final boolean FORK_GL_SANITIZE = true;
     /** coordinates beyond this many pixels are meaningless for a sprite and can upset drivers */
     private static final float MAX_PIXEL = 32768.0f;
@@ -239,7 +239,7 @@ implements GeoAuto {
             }
         }
         /*
-         * BUGFIX/PERF: the fork sets the same composite (mostly alpha 100) hundreds of times per frame. Setting it
+         * BUGFIX/PERF: the same composite (mostly alpha 100) is set hundreds of times per frame. Setting it
          * again reallocates the GLC object and repaints the GL blend state; when the new value equals the applied
          * one nothing has to happen at all.
          */
@@ -452,8 +452,8 @@ implements GeoAuto {
         private Integer color = null;
 
         /*
-         * PERF: solid rectangles were one glBegin / 4 vertices / glEnd each, and the fork draws a lot of them (HP
-         * bars, frames, effects). They are accumulated here and painted with a single glBegin block. The quads are
+         * PERF: solid rectangles were one glBegin / 4 vertices / glEnd each, and many are drawn per frame (bars,
+         * frames, effects). They are accumulated here and painted with a single glBegin block. The quads are
          * stored already transformed to NDC, so a transform change does not invalidate the batch; it is flushed
          * before any state change that would alter how they are painted (composite, texture mode) and at
          * GLGraphics.dispose(), which runs after every frame.

@@ -1,5 +1,5 @@
 /*
- * BCU University fork R171 - route large file-backed images through the decoded-image cache.
+ * R171 - route large file-backed images through the decoded-image cache.
  * The rest of the interface is unchanged from the original 0-5-8-13 implementation.
  */
 package common.system.fake;
